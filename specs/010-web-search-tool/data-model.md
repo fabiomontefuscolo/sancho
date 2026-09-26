@@ -6,15 +6,15 @@
 
 ### WebSearchConfig (persisted, `chrome.storage.sync`, key `webSearchConfig`)
 
-| Field         | Type               | Required    | Notes                                                                                                                                       |
-| ------------- | ------------------ | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `enabled`     | `boolean`          | yes         | Default `false` (FR-001). Master gate for all search traffic.                                                                               |
-| `providerId`  | `SearchProviderId` | no          | Required to search; absent ⇒ "not fully configured".                                                                                        |
-| `instanceUrl` | `string`           | conditional | Required iff `providerId === "searxng"`. Validated by `validateBaseUrl` (HTTPS, or HTTP on loopback).                                       |
-| `apiKeyRef`   | `string`           | conditional | Required iff `providerId === "serpapi"`. Indirect reference; the key itself lives in `chrome.storage.local` via the existing API-key store. |
+| Field         | Type               | Required    | Notes                                                                                                                                                     |
+| ------------- | ------------------ | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `enabled`     | `boolean`          | yes         | Default `false` (FR-001). Master gate for all search traffic.                                                                                             |
+| `providerId`  | `SearchProviderId` | no          | Required to search; absent ⇒ "not fully configured".                                                                                                      |
+| `instanceUrl` | `string`           | conditional | Required iff `providerId === "searxng"`. Validated by `validateBaseUrl` (HTTPS, or HTTP on loopback).                                                     |
+| `apiKeyRef`   | `string`           | conditional | Required iff `providerId` is `"serpapi"` or `"brave"`. Indirect reference; the key itself lives in `chrome.storage.local` via the existing API-key store. |
 
 ```ts
-type SearchProviderId = "searxng" | "serpapi" | "llm-native";
+type SearchProviderId = "searxng" | "serpapi" | "brave" | "llm-native";
 ```
 
 **Validation rules** (normalized on read, same pattern as `normalizeUiPrefs`):
@@ -38,7 +38,7 @@ Produced by provider parsers (`searxng.ts`, `serpapi.ts`); consumed only by the 
 
 ### SearchProvider (interface, not data)
 
-Implementations: `SearxngSearchProvider`, `SerpApiSearchProvider`. LLM-native is **not** a `SearchProvider` implementation — it is request augmentation on the LLM provider (research.md Decision 4).
+Implementations: `SearxngSearchProvider`, `SerpApiSearchProvider`, `BraveSearchProvider`. LLM-native is **not** a `SearchProvider` implementation — it is request augmentation on the LLM provider (research.md Decision 4).
 
 ## Relationships
 

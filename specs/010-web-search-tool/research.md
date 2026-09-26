@@ -21,7 +21,13 @@ All Technical Context items were resolvable from the existing codebase and provi
 
 - **Decision**: `GET https://serpapi.com/search.json?engine=google&q=<query>&api_key=<key>&num=<n>`; parse `organic_results[]` (`title`, `link`, `snippet`). Key stored via existing `apiKeyRef` mechanism (`src/storage/local.ts` `getApiKey`), never in the synced config object.
 - **Rationale**: Single stable endpoint; `organic_results` is the well-documented primary result array; `num` parameter gives direct control over result count.
-- **Alternatives considered**: Brave Search API and Tavily — evaluated during specification and not selected by the user. Bing Web Search API — being retired by Microsoft (Aug 2025), rejected.
+- **Alternatives considered**: Bing Web Search API — being retired by Microsoft (Aug 2025), rejected. Tavily — evaluated during specification and not selected by the user.
+
+## Decision 3b: Brave Search integration — Web Search API with subscription token (added by amendment)
+
+- **Decision**: `GET https://api.search.brave.com/res/v1/web/search?q=<query>&count=<n>` with headers `Accept: application/json` and `X-Subscription-Token: <key>`; parse `web.results[]` (`title`, `url`, `description` → snippet). Key stored via the same `apiKeyRef` mechanism (`apiKey:brave`).
+- **Rationale**: Brave's index is independent (not a Google proxy), the Web Search endpoint is stable, and the response maps cleanly onto `SearchResult`. Identical key-handling story to SerpAPI.
+- **Alternatives considered**: Brave LLM Context endpoint — rejected, requires a separate paid plan tier; the Web Search API free tier suffices.
 
 ## Decision 4: LLM-native web search — provider request augmentation, not an extension tool
 

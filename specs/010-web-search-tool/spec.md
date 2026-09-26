@@ -6,7 +6,7 @@
 
 **Status**: Draft
 
-**Input**: User description: "Add a `webSearch` tool to the agent in the Chrome extension, with user-selectable search providers: SearXNG (self-hosted, no API key), SerpAPI (API key), and LLM-native web search (uses the active LLM provider's built-in search capability). Because search queries leave the local machine, the capability is gated behind an explicit global opt-in toggle in settings (constitution Article IV). The constitution otherwise permits the tool provided it follows the unified tool/provider patterns and privacy-by-default constraints."
+**Input**: User description: "Add a `webSearch` tool to the agent in the Chrome extension, with user-selectable search providers: SearXNG (self-hosted, no API key), SerpAPI (API key), Brave Search API (API key), and LLM-native web search (uses the active LLM provider's built-in search capability). Because search queries leave the local machine, the capability is gated behind an explicit global opt-in toggle in settings (constitution Article IV). The constitution otherwise permits the tool provided it follows the unified tool/provider patterns and privacy-by-default constraints."
 
 ## User Scenarios & Testing _(mandatory)_
 
@@ -29,7 +29,7 @@ The user opens the settings page, sees a Web Search section, turns the feature o
 
 ### User Story 2 - Choose Among Search Providers (Priority: P2)
 
-The user can choose the search backend that fits their privacy and cost preferences: a self-hosted SearXNG instance (no account or key, queries go only to the user's own server), SerpAPI (hosted, requires an API key), or the active LLM provider's native web search (no separate search configuration at all).
+The user can choose the search backend that fits their privacy and cost preferences: a self-hosted SearXNG instance (no account or key, queries go only to the user's own server), SerpAPI (hosted, requires an API key), Brave Search API (hosted, requires an API key), or the active LLM provider's native web search (no separate search configuration at all).
 
 **Why this priority**: Provider choice is the feature's distinguishing design decision (privacy-conscious users vs. convenience users), but the feature is viable with a single working provider; selection UI and per-provider configuration build on the P1 flow.
 
@@ -75,9 +75,9 @@ The user understands that enabling web search means the agent may send search qu
 
 - **FR-001**: The system MUST provide a Web Search section in settings containing an enable/disable toggle, with web search **disabled by default** for all users.
 - **FR-002**: The system MUST display a plain-language privacy notice at the point of enablement stating that search queries — which may derive from page or conversation content — are sent to the selected external search service.
-- **FR-003**: The system MUST let the user select one search provider among: self-hosted SearXNG instance, hosted SerpAPI, and LLM-native web search.
+- **FR-003**: The system MUST let the user select one search provider among: self-hosted SearXNG instance, hosted SerpAPI, hosted Brave Search API, and LLM-native web search.
 - **FR-004**: For the self-hosted provider, the system MUST require only the instance address and MUST accept local loopback addresses over plain HTTP (remote addresses must use HTTPS).
-- **FR-005**: For the hosted key-based provider, the system MUST require an API key, stored via the extension's existing secure key storage and referenced indirectly (never embedded in settings payloads, logs, or conversation content).
+- **FR-005**: For each hosted key-based provider (SerpAPI, Brave Search), the system MUST require an API key, stored via the extension's existing secure key storage and referenced indirectly (never embedded in settings payloads, logs, or conversation content).
 - **FR-006**: The LLM-native option MUST be selectable only when the currently active LLM connection supports native web search; otherwise it MUST be visibly unavailable or flagged as unsupported.
 - **FR-007**: When web search is enabled and fully configured, the agent MUST be offered a search capability accepting a query string and an optional result count.
 - **FR-008**: When web search is disabled or not fully configured, the agent MUST NOT be offered the search capability, and any user request requiring search MUST produce a response directing the user to the settings page.

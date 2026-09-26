@@ -56,6 +56,7 @@ interface BaseSearchProvider {
 
 - **SearXNG**: `GET {instanceUrl}/search?q={query}&format=json` → `results[].{title, url, content}`.
 - **SerpAPI**: `GET https://serpapi.com/search.json?engine=google&q={query}&api_key={key}&num={maxResults}` → `organic_results[].{title, link, snippet}`.
+- **Brave Search**: `GET https://api.search.brave.com/res/v1/web/search?q={query}&count={maxResults}` with header `X-Subscription-Token: {key}` → `web.results[].{title, url, description}`.
 
 Parsers MUST tolerate missing optional fields and unknown extra fields (forward compatibility).
 
