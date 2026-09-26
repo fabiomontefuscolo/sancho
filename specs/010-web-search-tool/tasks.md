@@ -116,7 +116,7 @@ description: "Task list for 010-web-search-tool implementation"
 - [x] T030 [P] Brave parser unit tests (fixtures: `web.results` normal, missing `description`, empty, HTTP 401/422 ⇒ `SearchRequestError`, header `X-Subscription-Token` sent, `count` param) in tests/unit/search-brave.test.ts
 - [x] T031 Implement `BraveSearchProvider` in src/search/brave.ts: `GET https://api.search.brave.com/res/v1/web/search?q=<query>&count=<maxResults>`, header `X-Subscription-Token`, parse `web.results[].{title, url, description}`, 15s timeout, snippet truncation to 300 chars, typed errors only
 - [x] T032 Add `"brave"` to `SearchProviderId` in src/types.ts and resolve it in src/search/factory.ts (`apiKeyRef` ⇒ `getApiKey`, missing key ⇒ `SearchKeyMissingError`); extend `isWebSearchToolAvailable` and tests/unit/search-factory.test.ts
-- [ ] T033 Add the Brave option to the provider select in src/ui/components/web-search-section.tsx (API key field, ref `brave`) and extend tests/component/settings-websearch.test.tsx
+- [x] T033 Add the Brave option to the provider select in src/ui/components/web-search-section.tsx (API key field, ref `brave`) and extend tests/component/settings-websearch.test.tsx
 
 ---
 

@@ -10,7 +10,10 @@ import { supportsNativeWebSearch } from "../../providers/openai-compatible";
 import type { SearchProviderId } from "../../types";
 
 const SAVE_DEBOUNCE_MS = 600;
-const SERPAPI_KEY_REF = "serpapi";
+
+function keyRefFor(providerId: SearchProviderId): string | null {
+  return providerId === "serpapi" || providerId === "brave" ? providerId : null;
+}
 
 export function WebSearchSection() {
   const [enabled, setEnabled] = useState(false);
@@ -40,9 +43,6 @@ export function WebSearchSection() {
       if (active)
         setNativeSupported(config?.method === "api" && supportsNativeWebSearch(config.providerId));
     });
-    void getApiKey(SERPAPI_KEY_REF).then((key) => {
-      if (active) setHasApiKey(key !== null);
-    });
     const unsubscribe = onWebSearchConfigChanged(apply);
     return () => {
       active = false;
@@ -52,16 +52,32 @@ export function WebSearchSection() {
     };
   }, []);
 
+  useEffect(() => {
+    let active = true;
+    const ref = keyRefFor(providerId);
+    if (!ref) {
+      setHasApiKey(false);
+      return;
+    }
+    void getApiKey(ref).then((key) => {
+      if (active) setHasApiKey(key !== null);
+    });
+    return () => {
+      active = false;
+    };
+  }, [providerId]);
+
   const persist = (next: {
     enabled: boolean;
     providerId: SearchProviderId;
     instanceUrl: string;
   }) => {
+    const ref = keyRefFor(next.providerId);
     void saveWebSearchConfig({
       enabled: next.enabled,
       providerId: next.providerId,
       ...(next.providerId === "searxng" ? { instanceUrl: next.instanceUrl } : {}),
-      ...(next.providerId === "serpapi" ? { apiKeyRef: SERPAPI_KEY_REF } : {}),
+      ...(ref ? { apiKeyRef: ref } : {}),
     }).then(() => {
       setSaved(true);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
@@ -98,8 +114,9 @@ export function WebSearchSection() {
   };
 
   const blurApiKey = () => {
-    if (!apiKey) return;
-    void saveApiKey(SERPAPI_KEY_REF, apiKey).then(() => {
+    const ref = keyRefFor(providerId);
+    if (!apiKey || !ref) return;
+    void saveApiKey(ref, apiKey).then(() => {
       setApiKey("");
       setHasApiKey(true);
       persist({ enabled, providerId, instanceUrl });
@@ -132,6 +149,7 @@ export function WebSearchSection() {
               >
                 <option value="searxng">SearXNG (self-hosted)</option>
                 <option value="serpapi">SerpAPI (hosted, API key)</option>
+                <option value="brave">Brave Search (hosted, API key)</option>
                 <option value="llm-native">LLM-native (current connection)</option>
               </select>
             </label>
@@ -146,7 +164,7 @@ export function WebSearchSection() {
                 />
               </label>
             )}
-            {providerId === "serpapi" && (
+            {(providerId === "serpapi" || providerId === "brave") && (
               <label>
                 API key
                 <input
@@ -160,8 +178,8 @@ export function WebSearchSection() {
             )}
             {providerId === "llm-native" && !nativeSupported && (
               <p className="web-search-unsupported" role="alert">
-                The current connection does not support native web search. Choose SearXNG or
-                SerpAPI, or connect via OpenRouter or Kimi.
+                The current connection does not support native web search. Choose SearXNG, SerpAPI,
+                or Brave Search, or connect via OpenRouter or Kimi.
               </p>
             )}
           </>

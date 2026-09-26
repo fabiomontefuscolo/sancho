@@ -81,7 +81,7 @@ describe("WebSearchSection", () => {
     );
   });
 
-  it("offers all three providers once enabled", async () => {
+  it("offers all four providers once enabled", async () => {
     render(<WebSearchSection />);
     const toggle = await screen.findByRole("checkbox", { name: /let the agent search the web/i });
     await userEvent.click(toggle);
@@ -89,7 +89,7 @@ describe("WebSearchSection", () => {
     const options = Array.from(select.querySelectorAll("option")).map((option) =>
       option.getAttribute("value"),
     );
-    expect(options).toEqual(["searxng", "serpapi", "llm-native"]);
+    expect(options).toEqual(["searxng", "serpapi", "brave", "llm-native"]);
   });
 
   it("shows an API key field for SerpAPI and stores the key locally", async () => {
@@ -109,6 +109,20 @@ describe("WebSearchSection", () => {
       apiKeyRef: "serpapi",
     });
     expect(JSON.stringify(stores.sync.webSearchConfig)).not.toContain("secret-serpapi-key");
+  });
+
+  it("shows an API key field for Brave Search and stores the key locally", async () => {
+    const { stores } = installMockChrome();
+    render(<WebSearchSection />);
+    const toggle = await screen.findByRole("checkbox", { name: /let the agent search the web/i });
+    await userEvent.click(toggle);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /provider/i }), "brave");
+    const keyInput = screen.getByLabelText(/api key/i);
+    await userEvent.type(keyInput, "secret-brave-key");
+    await userEvent.tab();
+    await waitFor(() => expect(stores.local["apiKey:brave"]).toEqual({ key: "secret-brave-key" }));
+    expect(stores.sync.webSearchConfig).toMatchObject({ providerId: "brave", apiKeyRef: "brave" });
+    expect(JSON.stringify(stores.sync.webSearchConfig)).not.toContain("secret-brave-key");
   });
 
   it("flags llm-native when the current connection lacks native search", async () => {
