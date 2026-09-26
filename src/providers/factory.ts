@@ -1,5 +1,5 @@
 import { getApiKey } from "../storage/local";
-import { getProviderConfig } from "../storage/settings";
+import { getProviderConfig, getWebSearchConfig } from "../storage/settings";
 import {
   COPILOT_BASE_URL,
   COPILOT_CHAT_HEADERS,
@@ -8,7 +8,7 @@ import {
 } from "../auth/copilot";
 import { AcpProvider } from "./acp";
 import type { BaseLLMProvider } from "./base";
-import { OpenAICompatibleProvider } from "./openai-compatible";
+import { OpenAICompatibleProvider, supportsNativeWebSearch } from "./openai-compatible";
 
 export class ProviderNotConfiguredError extends Error {
   constructor(
@@ -58,6 +58,12 @@ export async function createProvider(): Promise<BaseLLMProvider> {
   const config = await getProviderConfig();
   if (!config) throw new ProviderNotConfiguredError();
 
+  const webSearch = await getWebSearchConfig();
+  const nativeWebSearch =
+    webSearch.enabled &&
+    webSearch.providerId === "llm-native" &&
+    supportsNativeWebSearch(config.providerId);
+
   if (config.method === "acp") {
     if (!config.acp?.hostName) {
       throw new ProviderNotConfiguredError();
@@ -93,6 +99,7 @@ export async function createProvider(): Promise<BaseLLMProvider> {
       model: config.model,
       apiKey: sessionToken,
       headers: COPILOT_CHAT_HEADERS,
+      ...(nativeWebSearch ? { nativeWebSearch } : {}),
     });
   }
 
@@ -106,5 +113,6 @@ export async function createProvider(): Promise<BaseLLMProvider> {
     baseUrl: config.baseUrl,
     model: config.model,
     apiKey,
+    ...(nativeWebSearch ? { nativeWebSearch } : {}),
   });
 }
