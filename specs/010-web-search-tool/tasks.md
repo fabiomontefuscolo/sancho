@@ -47,7 +47,7 @@ description: "Task list for 010-web-search-tool implementation"
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T006 [P] [US1] SearXNG parser unit tests (fixtures: normal payload, missing optional fields, empty `results`, malformed/HTML response ⇒ `SearchRequestError`) in tests/unit/search-searxng.test.ts
+- [x] T006 [P] [US1] SearXNG parser unit tests (fixtures: normal payload, missing optional fields, empty `results`, malformed/HTML response ⇒ `SearchRequestError`) in tests/unit/search-searxng.test.ts
 - [ ] T007 [P] [US1] `webSearch` tool tests in tests/unit/search-tool.test.ts: gated off ⇒ `{ ok: false, error: "web_search_disabled" }`; `maxResults` hard-capped at 10; default 5; zero results ⇒ `{ ok: true, results: [], truncated: false }`; snippet truncation to ≤ 300 chars; timeout/error ⇒ mapped error codes per contracts/search-tool.md §1
 
 ### Implementation for User Story 1
