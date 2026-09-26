@@ -248,7 +248,14 @@ describe("OptionsPage navigation", () => {
     const nav = document.querySelector(".options-nav");
     if (!nav) throw new Error("missing nav");
     const hrefs = Array.from(nav.querySelectorAll("a")).map((a) => a.getAttribute("href"));
-    expect(hrefs).toEqual(["#connection", "#appearance", "#instructions", "#actions", "#about"]);
+    expect(hrefs).toEqual([
+      "#connection",
+      "#websearch",
+      "#appearance",
+      "#instructions",
+      "#actions",
+      "#about",
+    ]);
     expect(document.getElementById("instructions")).not.toBeNull();
     expect(
       await screen.findByRole("heading", { name: /custom instructions/i }),
