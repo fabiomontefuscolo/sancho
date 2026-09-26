@@ -87,10 +87,12 @@ describe("chat.send flow", () => {
     const port = makePort();
     await handleChatSend({ text: "hi", tabId: 1, conversationId: "c1" }, port);
 
-    expect(received[0]?.role).toBe("system");
-    expect(received[0]?.content).toContain("Current local time:");
-    expect(received[0]?.content).toContain("UTC");
-    expect(received[1]?.content).toMatch(/^\[\d{2}:\d{2}\] hi$/);
+    const clock = received.find((message) => message.content.includes("Current local time:"));
+    expect(clock?.role).toBe("system");
+    expect(clock?.content).toContain("UTC");
+    expect(received.find((message) => message.role === "user")?.content).toMatch(
+      /^\[\d{2}:\d{2}\] hi$/,
+    );
   });
 
   function makeInspectProvider(received: { role: string; content: string }[]) {
@@ -119,8 +121,8 @@ describe("chat.send flow", () => {
     expect(received[0]?.content).toBe(
       "Custom instructions from the user (follow these in every reply):\nalways reply in Portuguese",
     );
-    expect(received[1]?.role).toBe("system");
-    expect(received[1]?.content).toContain("Current local time:");
+    const clock = received.find((message) => message.content.includes("Current local time:"));
+    expect(clock?.role).toBe("system");
     expect(
       received.filter(
         (message) => message.role === "system" && message.content.startsWith("Custom instructions"),
@@ -134,9 +136,33 @@ describe("chat.send flow", () => {
     const port = makePort();
     await handleChatSend({ text: "hi", tabId: 1, conversationId: "c1" }, port);
 
-    expect(received[0]?.role).toBe("system");
-    expect(received[0]?.content).toContain("Current local time:");
+    expect(received.some((message) => message.content.includes("Current local time:"))).toBe(true);
     expect(received.some((message) => message.content.startsWith("Custom instructions"))).toBe(
+      false,
+    );
+  });
+
+  it("adds a web-search-disabled hint only while web search is off", async () => {
+    const runs: { role: string; content: string }[][] = [];
+    vi.mocked(createProvider).mockImplementation(async () => {
+      const received: { role: string; content: string }[] = [];
+      runs.push(received);
+      return makeInspectProvider(received);
+    });
+    const port = makePort();
+    await handleChatSend({ text: "one", tabId: 1, conversationId: "c1" }, port);
+    expect(runs[0]?.some((message) => message.content.includes("Web search is available"))).toBe(
+      true,
+    );
+
+    const { saveWebSearchConfig } = await import("../../src/storage/settings");
+    await saveWebSearchConfig({
+      enabled: true,
+      providerId: "searxng",
+      instanceUrl: "http://localhost:8080",
+    });
+    await handleChatSend({ text: "two", tabId: 1, conversationId: "c1" }, port);
+    expect(runs[1]?.some((message) => message.content.includes("Web search is available"))).toBe(
       false,
     );
   });

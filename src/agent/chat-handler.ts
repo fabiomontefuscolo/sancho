@@ -24,7 +24,7 @@ import {
   saveConversationRecord,
   setActiveConversation,
 } from "../storage/conversations";
-import { getCustomInstructions } from "../storage/settings";
+import { getCustomInstructions, getWebSearchConfig } from "../storage/settings";
 import type { Conversation, Message, ToolCall } from "../types";
 import { runAgentLoop } from "./loop";
 import { startKeepAlive } from "./keepalive";
@@ -139,6 +139,14 @@ async function buildProviderMessages(
         },
       ]
     : [];
+  const webSearch = await getWebSearchConfig();
+  if (!webSearch.enabled) {
+    prelude.push({
+      role: "system",
+      content:
+        "Web search is available in this extension but currently disabled. If the user's request requires searching the web, explain that they can enable it on the extension settings page.",
+    });
+  }
   return [...prelude, systemClockMessage(title, url), ...toProviderMessages(conversation)];
 }
 
