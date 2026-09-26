@@ -14,7 +14,7 @@ import {
 } from "../../src/agent/tools";
 
 describe("tool schemas", () => {
-  it("exposes the nine declared tools", () => {
+  it("exposes the ten declared tools", () => {
     expect(toolDefinitions.map((tool) => tool.name).sort()).toEqual([
       "captureScreenshot",
       "clickElement",
@@ -25,6 +25,7 @@ describe("tool schemas", () => {
       "selectOption",
       "setEditorText",
       "snapshotPage",
+      "webSearch",
     ]);
   });
 
