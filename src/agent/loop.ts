@@ -1,4 +1,4 @@
-import type { BaseLLMProvider, ProviderMessage } from "../providers/base";
+import type { BaseLLMProvider, ProviderMessage, ToolDefinition } from "../providers/base";
 import type { AgentSession, AgentSessionState, ToolCall } from "../types";
 import { toolDefinitions } from "./tools";
 
@@ -10,6 +10,7 @@ export interface LoopDeps {
   onStateChange: (state: AgentSessionState) => void;
   saveSession: (session: AgentSession) => Promise<void>;
   getMessages: () => Promise<ProviderMessage[]>;
+  tools?: ToolDefinition[];
   signal?: AbortSignal;
 }
 
@@ -30,7 +31,7 @@ async function runRound(
 
   await provider.streamChat(
     messages,
-    toolDefinitions as never[],
+    (deps.tools ?? toolDefinitions) as never[],
     {
       onDelta: (delta) => {
         text += delta;

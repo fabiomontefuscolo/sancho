@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { installMockChrome } from "./helpers/mock-chrome";
 import { saveWebSearchConfig } from "../../src/storage/settings";
-import { executeTool, webSearchArgs } from "../../src/agent/tools";
+import { executeTool, getAvailableToolDefinitions, webSearchArgs } from "../../src/agent/tools";
 
 function mockFetchJson(payload: unknown, init?: { ok?: boolean; status?: number }) {
   return vi.fn(async () => ({
@@ -142,5 +142,36 @@ describe("webSearch tool", () => {
       error: string;
     };
     expect(result).toEqual({ ok: false, error: "web_search_timeout" });
+  });
+});
+
+describe("getAvailableToolDefinitions", () => {
+  beforeEach(() => installMockChrome());
+
+  it("excludes webSearch while disabled", async () => {
+    const tools = await getAvailableToolDefinitions();
+    expect(tools.map((tool) => tool.name)).not.toContain("webSearch");
+  });
+
+  it("includes webSearch once enabled and configured", async () => {
+    await saveWebSearchConfig({
+      enabled: true,
+      providerId: "searxng",
+      instanceUrl: "http://localhost:8080",
+    });
+    const tools = await getAvailableToolDefinitions();
+    expect(tools.map((tool) => tool.name)).toContain("webSearch");
+  });
+
+  it("excludes webSearch when the provider config is incomplete", async () => {
+    await saveWebSearchConfig({ enabled: true, providerId: "searxng" });
+    const tools = await getAvailableToolDefinitions();
+    expect(tools.map((tool) => tool.name)).not.toContain("webSearch");
+  });
+
+  it("excludes webSearch in llm-native mode (handled by provider augmentation)", async () => {
+    await saveWebSearchConfig({ enabled: true, providerId: "llm-native" });
+    const tools = await getAvailableToolDefinitions();
+    expect(tools.map((tool) => tool.name)).not.toContain("webSearch");
   });
 });

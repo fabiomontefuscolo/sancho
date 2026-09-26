@@ -30,7 +30,7 @@ import { runAgentLoop } from "./loop";
 import { startKeepAlive } from "./keepalive";
 import { logEvent } from "./log";
 import { RestrictedPageError } from "./inject";
-import { executeTool } from "./tools";
+import { executeTool, getAvailableToolDefinitions } from "./tools";
 import { formatTimestamp, systemClockMessage } from "./time";
 
 const runAborts = new Map<string, AbortController>();
@@ -307,6 +307,7 @@ async function runConversation(
     finalSession = await runAgentLoop(
       {
         provider,
+        tools: await getAvailableToolDefinitions(),
         getMessages: async () => buildProviderMessages(conversation, tabId),
         signal: abort.signal,
         onDelta: (text) => {

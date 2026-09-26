@@ -10,7 +10,7 @@ import {
   SearchTimeoutError,
   type SearchResult,
 } from "../search/base";
-import { createSearchProvider } from "../search/factory";
+import { createSearchProvider, isWebSearchToolAvailable } from "../search/factory";
 
 export const readPageArgs = z.object({
   mode: z.enum(["full", "selection"]).default("full"),
@@ -122,6 +122,11 @@ export const toolDefinitions: ToolDefinition[] = [
 const schemas: Record<string, z.ZodType> = Object.fromEntries(
   toolDefinitions.map((tool) => [tool.name, tool.parameters]),
 );
+
+export async function getAvailableToolDefinitions(): Promise<ToolDefinition[]> {
+  if (await isWebSearchToolAvailable()) return toolDefinitions;
+  return toolDefinitions.filter((tool) => tool.name !== "webSearch");
+}
 
 export function validateToolArguments(name: string, args: unknown): Record<string, unknown> {
   const schema = schemas[name];
