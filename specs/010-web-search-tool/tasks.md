@@ -29,7 +29,7 @@ description: "Task list for 010-web-search-tool implementation"
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
 - [x] T002 Add `SearchProviderId` (`"searxng" | "serpapi" | "llm-native"`) and `WebSearchConfig` (`enabled: boolean` default `false`; `providerId?`; `instanceUrl?` required iff providerId is `"searxng"`; `apiKeyRef?` required iff providerId is `"serpapi"`) to src/types.ts
-- [ ] T003 [P] Implement `getWebSearchConfig` / `saveWebSearchConfig` / `onWebSearchConfigChanged` in src/storage/settings.ts under sync key `webSearchConfig`, with normalize-on-read: unknown/missing `providerId` ⇒ unset; `enabled` non-`true` ⇒ `false`; `instanceUrl` trimmed, empty ⇒ unset (follow the `normalizeUiPrefs` + `onUiPrefsChanged` pattern)
+- [x] T003 [P] Implement `getWebSearchConfig` / `saveWebSearchConfig` / `onWebSearchConfigChanged` in src/storage/settings.ts under sync key `webSearchConfig`, with normalize-on-read: unknown/missing `providerId` ⇒ unset; `enabled` non-`true` ⇒ `false`; `instanceUrl` trimmed, empty ⇒ unset (follow the `normalizeUiPrefs` + `onUiPrefsChanged` pattern)
 - [x] T004 [P] Create the search provider contract in src/search/base.ts: `BaseSearchProvider` interface (`readonly id: SearchProviderId`, `search(query: string, maxResults: number): Promise<SearchResult[]>`), `SearchResult = { title: string; url: string; snippet: string }`, and typed errors `SearchNotConfiguredError`, `SearchKeyMissingError`, `SearchRequestError` (contracts/search-tool.md §2)
 - [x] T005 [P] Unit tests for `WebSearchConfig` normalization and change listener (unknown providerId unset, enabled coercion, instanceUrl trimming) in tests/unit/settings-websearch.test.ts
 

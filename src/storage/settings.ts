@@ -1,4 +1,5 @@
-import type { Action, FontSize, ProviderConfig, UiPrefs } from "../types";
+import type { Action, FontSize, ProviderConfig, UiPrefs, WebSearchConfig } from "../types";
+import { SEARCH_PROVIDER_IDS } from "../types";
 
 const PROVIDER_KEY = "providerConfig";
 const ACTIONS_KEY = "actions";
@@ -96,6 +97,45 @@ export function onCustomInstructionsChanged(listener: (text: string) => void): (
   const handler = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
     if (areaName === "sync" && changes[CUSTOM_INSTRUCTIONS_KEY]) {
       listener(normalizeCustomInstructions(changes[CUSTOM_INSTRUCTIONS_KEY].newValue));
+    }
+  };
+  chrome.storage.onChanged.addListener(handler);
+  return () => chrome.storage.onChanged.removeListener(handler);
+}
+
+const WEB_SEARCH_KEY = "webSearchConfig";
+
+export const DEFAULT_WEB_SEARCH_CONFIG: WebSearchConfig = { enabled: false };
+
+function normalizeWebSearchConfig(raw: unknown): WebSearchConfig {
+  const candidate = raw as Partial<WebSearchConfig> | undefined;
+  const config: WebSearchConfig = { enabled: candidate?.enabled === true };
+  const providerId = candidate?.providerId;
+  if (providerId && (SEARCH_PROVIDER_IDS as readonly string[]).includes(providerId)) {
+    config.providerId = providerId;
+  }
+  if (typeof candidate?.instanceUrl === "string" && candidate.instanceUrl.trim().length > 0) {
+    config.instanceUrl = candidate.instanceUrl.trim();
+  }
+  if (typeof candidate?.apiKeyRef === "string" && candidate.apiKeyRef.length > 0) {
+    config.apiKeyRef = candidate.apiKeyRef;
+  }
+  return config;
+}
+
+export async function getWebSearchConfig(): Promise<WebSearchConfig> {
+  const result = await chrome.storage.sync.get(WEB_SEARCH_KEY);
+  return normalizeWebSearchConfig(result[WEB_SEARCH_KEY]);
+}
+
+export async function saveWebSearchConfig(config: WebSearchConfig): Promise<void> {
+  await chrome.storage.sync.set({ [WEB_SEARCH_KEY]: normalizeWebSearchConfig(config) });
+}
+
+export function onWebSearchConfigChanged(listener: (config: WebSearchConfig) => void): () => void {
+  const handler = (changes: Record<string, chrome.storage.StorageChange>, areaName: string) => {
+    if (areaName === "sync" && changes[WEB_SEARCH_KEY]) {
+      listener(normalizeWebSearchConfig(changes[WEB_SEARCH_KEY].newValue));
     }
   };
   chrome.storage.onChanged.addListener(handler);

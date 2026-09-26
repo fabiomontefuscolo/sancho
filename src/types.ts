@@ -20,6 +20,12 @@ export interface ApiKey {
 
 export type SearchProviderId = "searxng" | "serpapi" | "llm-native";
 
+export const SEARCH_PROVIDER_IDS: readonly SearchProviderId[] = [
+  "searxng",
+  "serpapi",
+  "llm-native",
+];
+
 export interface WebSearchConfig {
   enabled: boolean;
   providerId?: SearchProviderId;
