@@ -96,7 +96,7 @@ description: "Task list for 010-web-search-tool implementation"
 
 ### Tests for User Story 3 ⚠️
 
-- [ ] T023 [P] [US3] E2E test in tests/e2e/websearch.spec.ts: with the toggle off, no request leaves for any search endpoint during a conversation; toggling off mid-conversation removes the capability on the next turn without reload (mock/search-endpoint interception per existing e2e patterns)
+- [x] T023 [P] [US3] E2E test in tests/e2e/websearch.spec.ts: with the toggle off, no request leaves for any search endpoint during a conversation; toggling off mid-conversation removes the capability on the next turn without reload (mock/search-endpoint interception per existing e2e patterns)
 
 ### Implementation for User Story 3
 
