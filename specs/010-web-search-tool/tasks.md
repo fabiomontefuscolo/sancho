@@ -100,7 +100,7 @@ description: "Task list for 010-web-search-tool implementation"
 
 ### Implementation for User Story 3
 
-- [ ] T024 [US3] Ensure the settings panel reflects external changes live via `onWebSearchConfigChanged` (toggle flipped from another context updates the open settings page) in src/ui/components/settings-panel.tsx
+- [x] T024 [US3] Ensure the settings panel reflects external changes live via `onWebSearchConfigChanged` (implemented in T012; covered by the "reflects external changes" case in tests/component/settings-websearch.test.tsx)
 - [ ] T025 [US3] Verify agent-facing messaging for the disabled state: when a user request needs search while disabled, the agent's reply directs the user to the settings page (adjust the `webSearch` tool description/guard wording in src/agent/tools.ts if the relay is unclear)
 
 **Checkpoint**: All user stories independently functional — quickstart Scenarios 1–6 pass
