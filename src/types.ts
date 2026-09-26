@@ -18,11 +18,12 @@ export interface ApiKey {
   key: string;
 }
 
-export type SearchProviderId = "searxng" | "serpapi" | "llm-native";
+export type SearchProviderId = "searxng" | "serpapi" | "brave" | "llm-native";
 
 export const SEARCH_PROVIDER_IDS: readonly SearchProviderId[] = [
   "searxng",
   "serpapi",
+  "brave",
   "llm-native",
 ];
 

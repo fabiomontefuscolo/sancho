@@ -4,6 +4,7 @@ import { saveWebSearchConfig } from "../../src/storage/settings";
 import { saveApiKey } from "../../src/storage/local";
 import { createSearchProvider, isWebSearchToolAvailable } from "../../src/search/factory";
 import { SearchKeyMissingError, SearchNotConfiguredError } from "../../src/search/base";
+import { BraveSearchProvider } from "../../src/search/brave";
 import { SearxngSearchProvider } from "../../src/search/searxng";
 import { SerpApiSearchProvider } from "../../src/search/serpapi";
 
@@ -50,6 +51,17 @@ describe("createSearchProvider", () => {
     expect((error as SearchNotConfiguredError).reason).toBe("incomplete");
   });
 
+  it("builds a Brave provider from the stored key", async () => {
+    await saveApiKey("brave", "secret-key");
+    await saveWebSearchConfig({ enabled: true, providerId: "brave", apiKeyRef: "brave" });
+    expect(await createSearchProvider()).toBeInstanceOf(BraveSearchProvider);
+  });
+
+  it("throws SearchKeyMissingError when the Brave key is absent", async () => {
+    await saveWebSearchConfig({ enabled: true, providerId: "brave", apiKeyRef: "brave" });
+    await expect(createSearchProvider()).rejects.toBeInstanceOf(SearchKeyMissingError);
+  });
+
   it("treats llm-native as unsupported for the extension tool", async () => {
     await saveWebSearchConfig({ enabled: true, providerId: "llm-native" });
     const error = await createSearchProvider().catch((e: unknown) => e);
@@ -90,6 +102,13 @@ describe("isWebSearchToolAvailable", () => {
     await saveWebSearchConfig({ enabled: true, providerId: "serpapi", apiKeyRef: "serpapi" });
     expect(await isWebSearchToolAvailable()).toBe(false);
     await saveApiKey("serpapi", "secret-key");
+    expect(await isWebSearchToolAvailable()).toBe(true);
+  });
+
+  it("is true for Brave only when the key exists", async () => {
+    await saveWebSearchConfig({ enabled: true, providerId: "brave", apiKeyRef: "brave" });
+    expect(await isWebSearchToolAvailable()).toBe(false);
+    await saveApiKey("brave", "secret-key");
     expect(await isWebSearchToolAvailable()).toBe(true);
   });
 
