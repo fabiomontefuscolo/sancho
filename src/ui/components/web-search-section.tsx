@@ -1,35 +1,49 @@
 import { useEffect, useRef, useState } from "react";
 import {
+  getProviderConfig,
   getWebSearchConfig,
   onWebSearchConfigChanged,
   saveWebSearchConfig,
 } from "../../storage/settings";
+import { getApiKey, saveApiKey } from "../../storage/local";
+import { supportsNativeWebSearch } from "../../providers/openai-compatible";
 import type { SearchProviderId } from "../../types";
 
 const SAVE_DEBOUNCE_MS = 600;
+const SERPAPI_KEY_REF = "serpapi";
 
 export function WebSearchSection() {
   const [enabled, setEnabled] = useState(false);
   const [providerId, setProviderId] = useState<SearchProviderId>("searxng");
   const [instanceUrl, setInstanceUrl] = useState("");
+  const [apiKey, setApiKey] = useState("");
+  const [hasApiKey, setHasApiKey] = useState(false);
+  const [nativeSupported, setNativeSupported] = useState(false);
   const [saved, setSaved] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const savedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
     let active = true;
-    void getWebSearchConfig().then((config) => {
+    const apply = (config: {
+      enabled: boolean;
+      providerId?: SearchProviderId;
+      instanceUrl?: string;
+    }) => {
       if (!active) return;
       setEnabled(config.enabled);
-      if (config.providerId === "searxng") setProviderId("searxng");
+      if (config.providerId) setProviderId(config.providerId);
       setInstanceUrl(config.instanceUrl ?? "");
+    };
+    void getWebSearchConfig().then(apply);
+    void getProviderConfig().then((config) => {
+      if (active)
+        setNativeSupported(config?.method === "api" && supportsNativeWebSearch(config.providerId));
     });
-    const unsubscribe = onWebSearchConfigChanged((config) => {
-      if (!active) return;
-      setEnabled(config.enabled);
-      if (config.providerId === "searxng") setProviderId("searxng");
-      setInstanceUrl(config.instanceUrl ?? "");
+    void getApiKey(SERPAPI_KEY_REF).then((key) => {
+      if (active) setHasApiKey(key !== null);
     });
+    const unsubscribe = onWebSearchConfigChanged(apply);
     return () => {
       active = false;
       unsubscribe();
@@ -46,7 +60,8 @@ export function WebSearchSection() {
     void saveWebSearchConfig({
       enabled: next.enabled,
       providerId: next.providerId,
-      instanceUrl: next.instanceUrl,
+      ...(next.providerId === "searxng" ? { instanceUrl: next.instanceUrl } : {}),
+      ...(next.providerId === "serpapi" ? { apiKeyRef: SERPAPI_KEY_REF } : {}),
     }).then(() => {
       setSaved(true);
       if (savedTimerRef.current) clearTimeout(savedTimerRef.current);
@@ -57,6 +72,11 @@ export function WebSearchSection() {
   const changeEnabled = (value: boolean) => {
     setEnabled(value);
     persist({ enabled: value, providerId, instanceUrl });
+  };
+
+  const changeProvider = (value: SearchProviderId) => {
+    setProviderId(value);
+    persist({ enabled, providerId: value, instanceUrl });
   };
 
   const changeInstanceUrl = (value: string) => {
@@ -75,6 +95,15 @@ export function WebSearchSection() {
       debounceRef.current = null;
       persist({ enabled, providerId, instanceUrl });
     }
+  };
+
+  const blurApiKey = () => {
+    if (!apiKey) return;
+    void saveApiKey(SERPAPI_KEY_REF, apiKey).then(() => {
+      setApiKey("");
+      setHasApiKey(true);
+      persist({ enabled, providerId, instanceUrl });
+    });
   };
 
   return (
@@ -99,20 +128,42 @@ export function WebSearchSection() {
               Provider
               <select
                 value={providerId}
-                onChange={(event) => setProviderId(event.target.value as SearchProviderId)}
+                onChange={(event) => changeProvider(event.target.value as SearchProviderId)}
               >
                 <option value="searxng">SearXNG (self-hosted)</option>
+                <option value="serpapi">SerpAPI (hosted, API key)</option>
+                <option value="llm-native">LLM-native (current connection)</option>
               </select>
             </label>
-            <label>
-              Instance URL
-              <input
-                value={instanceUrl}
-                placeholder="http://localhost:8080"
-                onChange={(event) => changeInstanceUrl(event.target.value)}
-                onBlur={blurInstanceUrl}
-              />
-            </label>
+            {providerId === "searxng" && (
+              <label>
+                Instance URL
+                <input
+                  value={instanceUrl}
+                  placeholder="http://localhost:8080"
+                  onChange={(event) => changeInstanceUrl(event.target.value)}
+                  onBlur={blurInstanceUrl}
+                />
+              </label>
+            )}
+            {providerId === "serpapi" && (
+              <label>
+                API key
+                <input
+                  type="password"
+                  value={apiKey}
+                  placeholder={hasApiKey ? "Key stored — enter a new one to replace" : "Required"}
+                  onChange={(event) => setApiKey(event.target.value)}
+                  onBlur={blurApiKey}
+                />
+              </label>
+            )}
+            {providerId === "llm-native" && !nativeSupported && (
+              <p className="web-search-unsupported" role="alert">
+                The current connection does not support native web search. Choose SearXNG or
+                SerpAPI, or connect via OpenRouter or Kimi.
+              </p>
+            )}
           </>
         )}
         <span className="saved-indicator" role="status">

@@ -80,4 +80,78 @@ describe("WebSearchSection", () => {
       "http://127.0.0.1:9000",
     );
   });
+
+  it("offers all three providers once enabled", async () => {
+    render(<WebSearchSection />);
+    const toggle = await screen.findByRole("checkbox", { name: /let the agent search the web/i });
+    await userEvent.click(toggle);
+    const select = screen.getByRole("combobox", { name: /provider/i });
+    const options = Array.from(select.querySelectorAll("option")).map((option) =>
+      option.getAttribute("value"),
+    );
+    expect(options).toEqual(["searxng", "serpapi", "llm-native"]);
+  });
+
+  it("shows an API key field for SerpAPI and stores the key locally", async () => {
+    const { stores } = installMockChrome();
+    render(<WebSearchSection />);
+    const toggle = await screen.findByRole("checkbox", { name: /let the agent search the web/i });
+    await userEvent.click(toggle);
+    await userEvent.selectOptions(screen.getByRole("combobox", { name: /provider/i }), "serpapi");
+    const keyInput = screen.getByLabelText(/api key/i);
+    await userEvent.type(keyInput, "secret-serpapi-key");
+    await userEvent.tab();
+    await waitFor(() =>
+      expect(stores.local["apiKey:serpapi"]).toEqual({ key: "secret-serpapi-key" }),
+    );
+    expect(stores.sync.webSearchConfig).toMatchObject({
+      providerId: "serpapi",
+      apiKeyRef: "serpapi",
+    });
+    expect(JSON.stringify(stores.sync.webSearchConfig)).not.toContain("secret-serpapi-key");
+  });
+
+  it("flags llm-native when the current connection lacks native search", async () => {
+    installMockChrome();
+    await chrome.storage.sync.set({
+      providerConfig: {
+        method: "api",
+        providerId: "openai",
+        baseUrl: "https://api.openai.com/v1",
+        model: "gpt-4o-mini",
+        apiKeyRef: "openai",
+      },
+    });
+    render(<WebSearchSection />);
+    const toggle = await screen.findByRole("checkbox", { name: /let the agent search the web/i });
+    await userEvent.click(toggle);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: /provider/i }),
+      "llm-native",
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /does not support native web search/i,
+    );
+  });
+
+  it("does not flag llm-native for a supported connection", async () => {
+    installMockChrome();
+    await chrome.storage.sync.set({
+      providerConfig: {
+        method: "api",
+        providerId: "openrouter",
+        baseUrl: "https://openrouter.ai/api/v1",
+        model: "openai/gpt-4o",
+        apiKeyRef: "openrouter",
+      },
+    });
+    render(<WebSearchSection />);
+    const toggle = await screen.findByRole("checkbox", { name: /let the agent search the web/i });
+    await userEvent.click(toggle);
+    await userEvent.selectOptions(
+      screen.getByRole("combobox", { name: /provider/i }),
+      "llm-native",
+    );
+    await waitFor(() => expect(screen.queryByRole("alert")).not.toBeInTheDocument());
+  });
 });
