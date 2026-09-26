@@ -30,7 +30,7 @@ import { runAgentLoop } from "./loop";
 import { startKeepAlive } from "./keepalive";
 import { logEvent } from "./log";
 import { RestrictedPageError } from "./inject";
-import { executeTool, getAvailableToolDefinitions } from "./tools";
+import { executeTool, getAvailableToolDefinitions, isBuiltinSearchTool } from "./tools";
 import { formatTimestamp, systemClockMessage } from "./time";
 
 const runAborts = new Map<string, AbortController>();
@@ -353,7 +353,9 @@ async function runConversation(
             }),
           );
           try {
-            const result = await executeTool(toolCall.name, toolCall.arguments, toolCall.tabId);
+            const result = isBuiltinSearchTool(toolCall.name)
+              ? toolCall.arguments
+              : await executeTool(toolCall.name, toolCall.arguments, toolCall.tabId);
             postToPort(
               port,
               makeEnvelope("event", "chat.tool", {

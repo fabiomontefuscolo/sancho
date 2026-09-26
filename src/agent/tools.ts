@@ -194,6 +194,12 @@ async function diagnosticsConsentGranted(): Promise<boolean> {
 
 export const MAX_CHUNK_CHARS = 8_000;
 
+export const BUILTIN_WEB_SEARCH_TOOL = "$web_search";
+
+export function isBuiltinSearchTool(name: string): boolean {
+  return name === BUILTIN_WEB_SEARCH_TOOL;
+}
+
 export async function executeTool(
   name: string,
   args: Record<string, unknown>,
