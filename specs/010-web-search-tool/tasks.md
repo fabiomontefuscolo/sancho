@@ -72,7 +72,7 @@ description: "Task list for 010-web-search-tool implementation"
 ### Tests for User Story 2 ⚠️
 
 - [x] T014 [P] [US2] SerpAPI parser unit tests (fixtures: `organic_results` normal, missing `snippet`, empty array, HTTP 401 ⇒ `SearchRequestError`) in tests/unit/search-serpapi.test.ts
-- [ ] T015 [P] [US2] Factory unit tests in tests/unit/search-factory.test.ts: serpapi resolves key via `apiKeyRef`/`getApiKey` (missing key ⇒ `SearchKeyMissingError`); llm-native with unsupported connection ⇒ treated as not-configured
+- [x] T015 [P] [US2] Factory unit tests in tests/unit/search-factory.test.ts: serpapi resolves key via `apiKeyRef`/`getApiKey` (missing key ⇒ `SearchKeyMissingError`); llm-native with unsupported connection ⇒ treated as not-configured
 - [ ] T016 [P] [US2] LLM-native augmentation unit tests in tests/unit/native-websearch.test.ts: openrouter request body gains `plugins: [{ id: "web" }]`; kimi `tools` gain `{ type: "builtin_function", function: { name: "$web_search" } }`; openai/deepseek/copilot/custom bodies unchanged; loop answers a `$web_search` tool call by echoing the call arguments as the tool message content
 
 ### Implementation for User Story 2
