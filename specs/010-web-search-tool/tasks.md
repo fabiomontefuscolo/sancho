@@ -78,7 +78,7 @@ description: "Task list for 010-web-search-tool implementation"
 ### Implementation for User Story 2
 
 - [x] T017 [US2] Implement `SerpApiSearchProvider` in src/search/serpapi.ts: `GET https://serpapi.com/search.json?engine=google&q=<query>&api_key=<key>&num=<maxResults>`, parse `organic_results[].{title, link, snippet}`, 15s timeout, snippet truncation to 300 chars, typed errors only
-- [ ] T018 [US2] Extend `createSearchProvider()` in src/search/factory.ts for serpapi: missing `apiKeyRef` ⇒ `SearchNotConfiguredError`; unresolved key via `getApiKey` ⇒ `SearchKeyMissingError` (key value never logged or embedded in config)
+- [x] T018 [US2] Extend `createSearchProvider()` in src/search/factory.ts for serpapi: missing `apiKeyRef` ⇒ `SearchNotConfiguredError`; unresolved key via `getApiKey` ⇒ `SearchKeyMissingError` (key value never logged or embedded in config)
 - [ ] T019 [US2] Add native-web-search support to src/providers/base.ts (optional capability hook) and src/providers/openai-compatible.ts (apply `plugins: [{ id: "web" }]` for openrouter; declare the `$web_search` builtin tool for kimi; no-op otherwise) per contracts/search-tool.md §3
 - [ ] T020 [US2] Wire LLM-native selection in src/providers/factory.ts `createProvider()` (pass native-search options when `WebSearchConfig.providerId === "llm-native"` and the connection is openrouter or kimi) and update `getAvailableToolDefinitions()` so the extension-side `webSearch` tool is NOT advertised in llm-native mode
 - [ ] T021 [US2] Handle `$web_search` tool calls in src/agent/loop.ts: named branch that answers the call with a tool message echoing the call arguments (Kimi server-side search protocol) instead of invoking `executeTool`

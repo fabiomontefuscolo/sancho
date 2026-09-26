@@ -1,7 +1,8 @@
 import { getWebSearchConfig } from "../storage/settings";
 import { getApiKey } from "../storage/local";
-import { SearchNotConfiguredError, type BaseSearchProvider } from "./base";
+import { SearchKeyMissingError, SearchNotConfiguredError, type BaseSearchProvider } from "./base";
 import { SearxngSearchProvider } from "./searxng";
+import { SerpApiSearchProvider } from "./serpapi";
 
 export async function createSearchProvider(): Promise<BaseSearchProvider> {
   const config = await getWebSearchConfig();
@@ -18,7 +19,12 @@ export async function createSearchProvider(): Promise<BaseSearchProvider> {
     return new SearxngSearchProvider(config.instanceUrl);
   }
   if (config.providerId === "serpapi") {
-    throw new SearchNotConfiguredError("SerpAPI support is not available yet");
+    if (!config.apiKeyRef) {
+      throw new SearchNotConfiguredError("SerpAPI key reference missing — set it in settings");
+    }
+    const apiKey = await getApiKey(config.apiKeyRef);
+    if (!apiKey) throw new SearchKeyMissingError(config.apiKeyRef);
+    return new SerpApiSearchProvider(apiKey);
   }
   if (config.providerId === "llm-native") {
     throw new SearchNotConfiguredError(
