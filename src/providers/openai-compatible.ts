@@ -14,6 +14,60 @@ export interface OpenAICompatibleOptions {
   model: string;
   apiKey: string;
   headers?: Record<string, string>;
+  nativeWebSearch?: boolean;
+}
+
+export const KIMI_BUILTIN_WEB_SEARCH_TOOL = "$web_search";
+
+export function supportsNativeWebSearch(providerId: string): boolean {
+  return providerId === "openrouter" || providerId === "kimi";
+}
+
+interface ChatCompletionRequestBody {
+  plugins?: Array<{ id: string } & Record<string, unknown>>;
+  tools?: Array<Record<string, unknown>>;
+  [key: string]: unknown;
+}
+
+export function augmentBodyForNativeWebSearch(
+  providerId: string,
+  body: ChatCompletionRequestBody,
+): ChatCompletionRequestBody {
+  if (providerId === "openrouter") {
+    const plugins = Array.isArray(body.plugins) ? [...body.plugins] : [];
+    if (!plugins.some((plugin) => plugin.id === "web")) plugins.push({ id: "web" });
+    return { ...body, plugins };
+  }
+  if (providerId === "kimi") {
+    const tools = Array.isArray(body.tools) ? [...body.tools] : [];
+    const declared = tools.some(
+      (tool) =>
+        (tool as { function?: { name?: unknown } }).function?.name === KIMI_BUILTIN_WEB_SEARCH_TOOL,
+    );
+    if (!declared) {
+      tools.push({ type: "builtin_function", function: { name: KIMI_BUILTIN_WEB_SEARCH_TOOL } });
+    }
+    return { ...body, tools };
+  }
+  return body;
+}
+
+function nativeWebSearchFetch(providerId: string): typeof fetch {
+  return async (input, init) => {
+    let nextInit = init;
+    if (typeof init?.body === "string") {
+      try {
+        const parsed = JSON.parse(init.body) as ChatCompletionRequestBody;
+        nextInit = {
+          ...init,
+          body: JSON.stringify(augmentBodyForNativeWebSearch(providerId, parsed)),
+        };
+      } catch {
+        nextInit = init;
+      }
+    }
+    return fetch(input, nextInit);
+  };
 }
 
 export class OpenAICompatibleProvider extends BaseLLMProvider {
@@ -38,6 +92,9 @@ export class OpenAICompatibleProvider extends BaseLLMProvider {
         baseURL: this.options.baseUrl,
         apiKey: this.options.apiKey,
         ...(this.options.headers ? { headers: this.options.headers } : {}),
+        ...(this.options.nativeWebSearch && supportsNativeWebSearch(this.options.providerId)
+          ? { fetch: nativeWebSearchFetch(this.options.providerId) }
+          : {}),
       });
 
       const toolSet: ToolSet = {};
