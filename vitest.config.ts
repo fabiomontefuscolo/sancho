@@ -14,7 +14,7 @@ export default defineConfig({
     ],
     coverage: {
       provider: "v8",
-      include: ["src/agent/**", "src/providers/**", "src/storage/**"],
+      include: ["src/agent/**", "src/providers/**", "src/search/**", "src/storage/**"],
       thresholds: {
         statements: 80,
         branches: 80,

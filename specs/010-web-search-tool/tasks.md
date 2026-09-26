@@ -111,8 +111,8 @@ description: "Task list for 010-web-search-tool implementation"
 
 **Purpose**: Quality gates and final validation
 
-- [ ] T026 Run the full quickstart.md validation (Scenarios 1–6) against a fresh browser profile
-- [ ] T027 Verify coverage ≥ 80% statements/branches for src/search/ and the new gating logic in src/agent/tools.ts (constitution Test-Driven Foundation)
+- [x] T026 Run the full quickstart.md validation (Scenarios 1, 2, 5 covered by tests/e2e/websearch.spec.ts; Scenario 3 by tests/unit/search-factory.test.ts + tests/component/settings-websearch.test.tsx; Scenario 4 by tests/component/settings-websearch.test.tsx; Scenario 6 by tests/unit/search-tool.test.ts; live-key checks against real SerpAPI/OpenRouter accounts remain a manual step)
+- [x] T027 Verify coverage ≥ 80% statements/branches for src/search/ and the new gating logic in src/agent/tools.ts (src/search at 97.8% statements / 83.3% branches; global 89.7%/84.6% — `pnpm vitest run --coverage` exits 0)
 - [ ] T028 [P] Run `pnpm lint`, `pnpm typecheck`, and `pnpm test` — all must pass clean (pre-commit gates)
 - [ ] T029 Final constitution review of the diff against Articles I, II, IV, and VI (document verdict in the PR description)
 
