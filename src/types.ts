@@ -18,6 +18,15 @@ export interface ApiKey {
   key: string;
 }
 
+export type SearchProviderId = "searxng" | "serpapi" | "llm-native";
+
+export interface WebSearchConfig {
+  enabled: boolean;
+  providerId?: SearchProviderId;
+  instanceUrl?: string;
+  apiKeyRef?: string;
+}
+
 export type FontSize = "small" | "medium" | "large";
 
 export interface UiPrefs {
