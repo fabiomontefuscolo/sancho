@@ -41,7 +41,7 @@ changes; plan.md and quickstart.md name the exact suites.
 **⚠️ CRITICAL**: No user story work can begin until this phase is complete
 
 - [x] T002 [P] Write failing unit tests for the port manager in tests/unit/ui-port.test.ts (fake timers, scripted mock `chrome.runtime`): state transitions `connecting → connected → reconnecting → dead` per data-model.md; backoff schedule exactly `0ms, 250ms, 1s, 2s, then steady 5s` resetting on success; `post()` never throws and returns `false` when undeliverable, with one immediate reconnect + single retry; `dead` only on context invalidation (missing `chrome.runtime.id` or throwing `connect`) and terminal; `onConnect(isReconnect)` false on first connect, true after; `dispose()` cancels pending timers and silences late callbacks
-- [ ] T003 Implement src/bridge/ui-port.ts exporting `UiPortStatus`, `UiPortManagerOptions`, `UiPortManager`, `createUiPortManager(options)` exactly per contracts/ui-port-channel.md §1 (depends on T002; keep envelope protocol imports from src/bridge/messages.ts unchanged)
+- [x] T003 Implement src/bridge/ui-port.ts exporting `UiPortStatus`, `UiPortManagerOptions`, `UiPortManager`, `createUiPortManager(options)` exactly per contracts/ui-port-channel.md §1 (depends on T002; keep envelope protocol imports from src/bridge/messages.ts unchanged)
 
 **Checkpoint**: `pnpm vitest run tests/unit/ui-port.test.ts` green — user story implementation can now begin
 

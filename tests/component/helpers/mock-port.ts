@@ -70,7 +70,11 @@ export function installMockPort(): MockPortHarness {
 
   const first = ports[0] as MockPortHarness;
   first.ports = ports;
-  first.latest = () => ports[ports.length - 1];
+  first.latest = () => {
+    const latest = ports[ports.length - 1];
+    if (!latest) throw new Error("no mock ports created");
+    return latest;
+  };
   first.invalidateContext = () => {
     runtime.id = undefined;
   };
