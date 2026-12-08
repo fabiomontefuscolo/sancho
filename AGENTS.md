@@ -17,6 +17,7 @@ in `.opencode/commands/`:
 - `.specify/feature.json` points to the active feature directory.
 - The constitution (`.specify/memory/constitution.md`) is the source of truth and MUST
   be read before implementing; deviations MUST be justified in the change description.
+- Each completed task from `/speckit.tasks` is a commit with a message that references the spec number and task number.
 
 ## Layout
 
