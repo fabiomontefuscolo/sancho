@@ -12,8 +12,18 @@ vi.mock("../../src/providers/factory", async () => {
   };
 });
 
+vi.mock("../../src/storage/local", async () => {
+  const actual =
+    await vi.importActual<typeof import("../../src/storage/local")>("../../src/storage/local");
+  return {
+    ...actual,
+    newAgentSession: vi.fn(actual.newAgentSession),
+  };
+});
+
 import { createProvider } from "../../src/providers/factory";
 import { handleChatRegenerate, handleChatSend } from "../../src/agent/chat-handler";
+import { newAgentSession, saveAgentSession } from "../../src/storage/local";
 import {
   createConversation,
   getActiveConversation,
@@ -282,5 +292,65 @@ describe("chat.regenerate flow", () => {
     expect(conversation.messages).toHaveLength(0);
     expect(port.posted.some((envelope) => envelope.type === "chat.delta")).toBe(false);
     expect(port.posted.some((envelope) => envelope.type === "chat.done")).toBe(false);
+  });
+});
+
+describe("stale agent session guard", () => {
+  beforeEach(() => {
+    installMockChrome();
+    vi.mocked(createProvider).mockResolvedValue(new EchoProvider());
+    vi.mocked(newAgentSession).mockClear();
+  });
+
+  async function seedStoredSession(conversationId: string, state: "acting" | "error" | "done") {
+    const session = {
+      ...newAgentSession(conversationId),
+      state,
+      iteration: 24,
+      ...(state === "error" ? { lastError: "worker died" } : {}),
+    };
+    await saveAgentSession(session);
+    vi.mocked(newAgentSession).mockClear();
+  }
+
+  it("discards a stored non-terminal session and starts with a fresh budget", async () => {
+    const conversation = await createConversation();
+    await seedStoredSession(conversation.id, "acting");
+
+    const port = makePort();
+    await handleChatSend({ text: "hello", tabId: 1, conversationId: conversation.id }, port);
+
+    expect(vi.mocked(newAgentSession)).toHaveBeenCalledWith(conversation.id);
+    expect(
+      port.posted.some(
+        (envelope) =>
+          envelope.type === "chat.delta" &&
+          typeof envelope.payload.text === "string" &&
+          envelope.payload.text.includes("safety limit"),
+      ),
+    ).toBe(false);
+    expect(port.posted.some((envelope) => envelope.type === "chat.done")).toBe(true);
+  });
+
+  it("discards a stored errored session and starts fresh", async () => {
+    const conversation = await createConversation();
+    await seedStoredSession(conversation.id, "error");
+
+    const port = makePort();
+    await handleChatSend({ text: "hello", tabId: 1, conversationId: conversation.id }, port);
+
+    expect(vi.mocked(newAgentSession)).toHaveBeenCalledWith(conversation.id);
+    expect(port.posted.some((envelope) => envelope.type === "chat.done")).toBe(true);
+  });
+
+  it("reuses a terminal-clean stored session for the same conversation", async () => {
+    const conversation = await createConversation();
+    await seedStoredSession(conversation.id, "done");
+
+    const port = makePort();
+    await handleChatSend({ text: "hello", tabId: 1, conversationId: conversation.id }, port);
+
+    expect(vi.mocked(newAgentSession)).not.toHaveBeenCalled();
+    expect(port.posted.some((envelope) => envelope.type === "chat.done")).toBe(true);
   });
 });
