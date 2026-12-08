@@ -345,6 +345,17 @@ describe("ChatPanel", () => {
     expect(alert).toHaveTextContent("provider exploded");
   });
 
+  it("shows a confirmation when an editable-selection action is applied", async () => {
+    render(<ChatPanel tabId={7} />);
+    port.emit({
+      kind: "event",
+      type: "action.result",
+      id: "e7",
+      payload: { actionId: "c1", replacement: "improved text", actionName: "Improve it" },
+    });
+    await screen.findByText("Done — Improve it replaced the selected text.");
+  });
+
   it("shows ACP permission requests and resolves them with the chosen option", async () => {
     render(<ChatPanel tabId={7} />);
     port.emit({

@@ -10,7 +10,11 @@ vi.mock("../../src/providers/factory", async () => {
 });
 
 import { createProvider } from "../../src/providers/factory";
-import { runActionById } from "../../src/agent/action-handler";
+import {
+  registerContextMenuClickListener,
+  runActionById,
+  setActiveUiPort,
+} from "../../src/agent/action-handler";
 import {
   handleActionDelete,
   handleActionsList,
@@ -66,6 +70,54 @@ describe("runActionById", () => {
     const port = makePort();
     await runActionById("missing", 3, port);
     expect(port.posted.some((envelope) => envelope.type === "chat.error")).toBe(true);
+  });
+
+  it("reports provider errors as chat.error instead of throwing", async () => {
+    await saveActions([custom]);
+    vi.mocked(createProvider).mockRejectedValue(new Error("no provider configured"));
+    const port = makePort();
+    await runActionById("c1", 3, port);
+    expect(port.posted.some((envelope) => envelope.type === "chat.error")).toBe(true);
+  });
+
+  it("surfaces failures via badge and notification when the panel is closed", async () => {
+    const { chromeMock } = installMockChrome();
+    await saveActions([custom]);
+    vi.mocked(createProvider).mockRejectedValue(new Error("no provider configured"));
+    await runActionById("c1", 3, null);
+    expect(chromeMock.action.setBadgeText).toHaveBeenCalledWith({ text: "!" });
+    expect(chromeMock.notifications.create).toHaveBeenCalled();
+  });
+
+  it("queues a badge for non-editable results when the panel is closed", async () => {
+    const { chromeMock } = installMockChrome();
+    await saveActions([custom]);
+    vi.mocked(chromeMock.tabs.sendMessage).mockImplementation(async (_tabId, message) => {
+      if ((message as { type: string }).type === "selection.get") {
+        return { text: "sel", editable: false };
+      }
+      return { ok: true };
+    });
+    await runActionById("c1", 3, null);
+    expect(chromeMock.action.setBadgeText).toHaveBeenCalledWith({ text: "1" });
+  });
+
+  it("opens the side panel and runs the action on a context-menu click", async () => {
+    const { chromeMock } = installMockChrome();
+    await saveActions([custom]);
+    setActiveUiPort(makePort());
+    registerContextMenuClickListener();
+    const listener = chromeMock.contextMenus.onClicked.addListener.mock.calls[0]?.[0];
+    expect(listener).toBeTypeOf("function");
+    await listener({ menuItemId: "sancho-action:c1" }, { id: 3, windowId: 1 });
+    expect(chromeMock.sidePanel.open).toHaveBeenCalledWith({ tabId: 3 });
+  });
+
+  it("clears the badge when a UI port connects", () => {
+    const { chromeMock } = installMockChrome();
+    const port = makePort();
+    setActiveUiPort(port);
+    expect(chromeMock.action.setBadgeText).toHaveBeenCalledWith({ text: "" });
   });
 });
 

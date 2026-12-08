@@ -16,9 +16,15 @@ export default defineConfig({
       "tabs",
       "webRequest",
       "webNavigation",
+      "notifications",
     ],
     host_permissions: ["<all_urls>"],
     action: { default_title: "Open Sancho" },
+    icons: {
+      "16": "icon/16.png",
+      "48": "icon/48.png",
+      "128": "icon/128.png",
+    },
   },
   runner: {
     disabled: true,

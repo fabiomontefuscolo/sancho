@@ -91,11 +91,22 @@ export function installMockChrome() {
       create: vi.fn(),
       onClicked: { addListener: vi.fn() },
     },
+    sidePanel: {
+      open: vi.fn(async () => {}),
+      setPanelBehavior: vi.fn(async () => {}),
+    },
+    action: {
+      setBadgeText: vi.fn(async () => {}),
+    },
+    notifications: {
+      create: vi.fn(async () => "notification-id"),
+    },
     runtime: {
       onConnect: { addListener: vi.fn() },
       onInstalled: { addListener: vi.fn() },
       onStartup: { addListener: vi.fn() },
       getPlatformInfo: vi.fn(async () => ({ os: "linux", arch: "x86-64", nacl_arch: "x86-64" })),
+      getURL: vi.fn((path: string) => `chrome-extension://test/${path}`),
       connectNative: vi.fn(() => {
         throw new Error("Specified native messaging host not found.");
       }),

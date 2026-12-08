@@ -275,6 +275,9 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       } else if (envelope.type === "action.result") {
         if (envelope.payload.text) {
           appendDelta(envelope.id, envelope.payload.text);
+        } else if (envelope.payload.replacement !== undefined) {
+          const name = envelope.payload.actionName ?? "Action";
+          appendDelta(envelope.id, `Done — ${name} replaced the selected text.`);
         }
       }
     };

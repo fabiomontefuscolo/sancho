@@ -60,6 +60,7 @@ export interface ActionResultPayload {
   actionId: string;
   replacement?: string;
   text?: string;
+  actionName?: string;
 }
 export interface ScreenshotConsentPayload {
   granted: boolean;
