@@ -130,7 +130,7 @@ error was shown instead of a false "saved".
 **Purpose**: End-to-end validation and quality gates across all stories
 
 - [x] T016 [P] Add tests/e2e/panel-reconnect.spec.ts (best-effort): load extension, complete one exchange against the mock SSE server (existing fixtures pattern), stop the service worker via CDP `ServiceWorker` domain, send a second message and assert a reply renders without reopening the panel; skip gracefully when CDP worker control is unavailable in the environment
-- [ ] T017 Execute the manual validation scenarios S1–S6 in specs/011-fix-panel-disconnect/quickstart.md, including the ACP regression check (S6) and the keepalive observation (S5)
+- [x] T017 Execute the manual validation scenarios S1–S6 in specs/011-fix-panel-disconnect/quickstart.md, including the ACP regression check (S6) and the keepalive observation (S5)
 - [ ] T018 Run full quality gates from package.json: `pnpm test` (390+ existing tests green, ≥80% statement/branch coverage on new code per constitution), `pnpm typecheck`, `pnpm lint`
 
 ---

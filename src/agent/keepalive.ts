@@ -12,6 +12,7 @@ export function startKeepAlive(): () => void {
 
 let persistentInterval: ReturnType<typeof setInterval> | null = null;
 let graceTimer: ReturnType<typeof setTimeout> | null = null;
+let acpGraceEnabled = false;
 const holds = new Set<object>();
 
 function ensureInterval(): void {
@@ -42,12 +43,13 @@ export function releaseKeepAlive(token: object): void {
 }
 
 export function startPersistentKeepAlive(): void {
+  acpGraceEnabled = true;
   ensureInterval();
   touchKeepAlive();
 }
 
 export function touchKeepAlive(): void {
-  if (!persistentInterval) return;
+  if (!acpGraceEnabled || !persistentInterval) return;
   if (graceTimer) clearTimeout(graceTimer);
   graceTimer = setTimeout(() => {
     graceTimer = null;
@@ -56,6 +58,7 @@ export function touchKeepAlive(): void {
 }
 
 export function stopPersistentKeepAlive(): void {
+  acpGraceEnabled = false;
   if (graceTimer) {
     clearTimeout(graceTimer);
     graceTimer = null;

@@ -7,6 +7,7 @@ import {
   startKeepAlive,
   startPersistentKeepAlive,
   stopPersistentKeepAlive,
+  touchKeepAlive,
 } from "../../src/agent/keepalive";
 
 describe("keepalive", () => {
@@ -107,6 +108,16 @@ describe("keepalive holds", () => {
 
   it("ignores releases of unknown tokens", () => {
     releaseKeepAlive({});
+    expect(isPersistentKeepAliveRunning()).toBe(false);
+  });
+
+  it("does not leave a grace tail for non-ACP holds after release", async () => {
+    const t = token();
+    holdKeepAlive(t);
+    touchKeepAlive();
+    releaseKeepAlive(t);
+    expect(isPersistentKeepAliveRunning()).toBe(false);
+    await vi.advanceTimersByTimeAsync(60_000);
     expect(isPersistentKeepAliveRunning()).toBe(false);
   });
 });

@@ -44,6 +44,13 @@ export function installMockChrome() {
           delete store[key];
         }
       }),
+      onChanged: {
+        addListener: (listener: ChangeListener) => changeListeners.push(listener),
+        removeListener: (listener: ChangeListener) => {
+          const index = changeListeners.indexOf(listener);
+          if (index >= 0) changeListeners.splice(index, 1);
+        },
+      },
     };
   };
 
@@ -62,6 +69,8 @@ export function installMockChrome() {
     },
     scripting: {
       executeScript: vi.fn(async () => []),
+      registerContentScripts: vi.fn(async () => {}),
+      unregisterContentScripts: vi.fn(async () => {}),
     },
     tabs: {
       sendMessage: vi.fn(async (_tabId: number, message: { type: string }) => {
@@ -85,6 +94,15 @@ export function installMockChrome() {
       get: vi.fn(async () => ({ windowId: 1 })),
       query: vi.fn(async () => [{ id: 1, windowId: 1 }]),
       captureVisibleTab: vi.fn(async () => "data:image/png;base64,QUJD"),
+      onRemoved: { addListener: vi.fn() },
+    },
+    webRequest: {
+      onBeforeRequest: { addListener: vi.fn() },
+      onCompleted: { addListener: vi.fn() },
+      onErrorOccurred: { addListener: vi.fn() },
+    },
+    webNavigation: {
+      onBeforeNavigate: { addListener: vi.fn() },
     },
     contextMenus: {
       removeAll: vi.fn(async () => {}),
@@ -103,6 +121,7 @@ export function installMockChrome() {
     },
     runtime: {
       onConnect: { addListener: vi.fn() },
+      onMessage: { addListener: vi.fn() },
       onInstalled: { addListener: vi.fn() },
       onStartup: { addListener: vi.fn() },
       getPlatformInfo: vi.fn(async () => ({ os: "linux", arch: "x86-64", nacl_arch: "x86-64" })),
