@@ -1,5 +1,5 @@
 import { getApiKey } from "../storage/local";
-import { getProviderConfig, getWebSearchConfig } from "../storage/settings";
+import { getProviderConfig, getWebSearchConfig, saveProviderConfig } from "../storage/settings";
 import {
   COPILOT_BASE_URL,
   COPILOT_CHAT_HEADERS,
@@ -8,7 +8,9 @@ import {
 } from "../auth/copilot";
 import { AcpProvider } from "./acp";
 import type { BaseLLMProvider } from "./base";
+import { listModelsForConfig, orderFallbackCandidates } from "./models";
 import { OpenAICompatibleProvider, supportsNativeWebSearch } from "./openai-compatible";
+import type { ProviderConfig } from "../types";
 
 export class ProviderNotConfiguredError extends Error {
   constructor(
@@ -54,7 +56,30 @@ export function resetCachedAcpProvider(): void {
   cachedAcp = null;
 }
 
-export async function createProvider(): Promise<BaseLLMProvider> {
+export interface ProviderHooks {
+  onModelFallback?: (from: string, to: string) => void | Promise<void>;
+}
+
+function modelFallbacks(
+  config: ProviderConfig,
+  apiKey: string | null,
+  hooks?: ProviderHooks,
+): NonNullable<ConstructorParameters<typeof OpenAICompatibleProvider>[0]["fallbacks"]> {
+  return {
+    candidates: async (attempted) =>
+      orderFallbackCandidates(
+        config.providerId,
+        await listModelsForConfig(config, apiKey),
+        attempted,
+      ),
+    onFallback: async (from, to) => {
+      await saveProviderConfig({ ...config, model: to });
+      await hooks?.onModelFallback?.(from, to);
+    },
+  };
+}
+
+export async function createProvider(hooks?: ProviderHooks): Promise<BaseLLMProvider> {
   const config = await getProviderConfig();
   if (!config) throw new ProviderNotConfiguredError();
 
@@ -100,6 +125,7 @@ export async function createProvider(): Promise<BaseLLMProvider> {
       apiKey: sessionToken,
       headers: COPILOT_CHAT_HEADERS,
       ...(nativeWebSearch ? { nativeWebSearch } : {}),
+      fallbacks: modelFallbacks(config, sessionToken, hooks),
     });
   }
 
@@ -114,5 +140,6 @@ export async function createProvider(): Promise<BaseLLMProvider> {
     model: config.model,
     apiKey,
     ...(nativeWebSearch ? { nativeWebSearch } : {}),
+    fallbacks: modelFallbacks(config, apiKey, hooks),
   });
 }

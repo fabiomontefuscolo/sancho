@@ -295,6 +295,78 @@ describe("chat.regenerate flow", () => {
   });
 });
 
+describe("model fallback notice", () => {
+  beforeEach(() => {
+    installMockChrome();
+  });
+
+  it("posts the switch notice as a chat.delta and persists it in the assistant message", async () => {
+    vi.mocked(createProvider).mockImplementation(async (hooks) => {
+      return new (class extends BaseLLMProvider {
+        readonly id = "fake";
+        async streamChat(
+          _messages: { role: string; content: string }[],
+          _tools: never[],
+          events: StreamEvents,
+        ) {
+          await hooks?.onModelFallback?.("dead-model", "good-model");
+          events.onDelta("answer");
+          events.onDone();
+        }
+      })();
+    });
+    const port = makePort();
+    await handleChatSend({ text: "hi", tabId: 1, conversationId: "c1" }, port);
+
+    const noticeIndex = port.posted.findIndex(
+      (envelope) =>
+        envelope.type === "chat.delta" &&
+        typeof envelope.payload.text === "string" &&
+        envelope.payload.text.includes("[model dead-model unavailable — switched to good-model]"),
+    );
+    expect(noticeIndex).toBeGreaterThanOrEqual(0);
+    const answerIndex = port.posted.findIndex(
+      (envelope) => envelope.type === "chat.delta" && envelope.payload.text === "answer",
+    );
+    expect(answerIndex).toBeGreaterThan(noticeIndex);
+
+    const conversation = await getActiveConversation();
+    const assistant = conversation.messages.find((message) => message.role === "assistant");
+    const text = assistant?.parts
+      .filter((part) => part.type === "text")
+      .map((part) => (part.type === "text" ? part.text : ""))
+      .join("");
+    expect(text).toContain("[model dead-model unavailable — switched to good-model]");
+    expect(text).toContain("answer");
+  });
+
+  it("surfaces the plain-language error when fallback is exhausted", async () => {
+    vi.mocked(createProvider).mockResolvedValue(
+      new (class extends BaseLLMProvider {
+        readonly id = "fake";
+        async streamChat(
+          _messages: { role: string; content: string }[],
+          _tools: never[],
+          events: StreamEvents,
+        ) {
+          events.onError(
+            new Error(
+              "model dead-model is unavailable and no replacement could be determined — open the settings page to pick an available model",
+            ),
+          );
+        }
+      })(),
+    );
+    const port = makePort();
+    await handleChatSend({ text: "hi", tabId: 1, conversationId: "c1" }, port);
+
+    const error = port.posted.find((envelope) => envelope.type === "chat.error");
+    expect(error?.payload.message).toMatch(/model .* unavailable/);
+    expect(error?.payload.message).toMatch(/settings/);
+    expect(error?.payload.message).not.toContain("model_not_found");
+  });
+});
+
 describe("stale agent session guard", () => {
   beforeEach(() => {
     installMockChrome();

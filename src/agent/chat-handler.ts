@@ -203,9 +203,23 @@ async function runConversation(
 ): Promise<void> {
   const conversationId = conversation.id;
   const assistantId = crypto.randomUUID();
+  let assistantText = "";
   let provider;
   try {
-    provider = await createProvider();
+    provider = await createProvider({
+      onModelFallback: (from, to) => {
+        const note = `\n\n[model ${from} unavailable — switched to ${to}]\n\n`;
+        assistantText += note;
+        postToPort(
+          port,
+          makeEnvelope("event", "chat.delta", {
+            messageId: assistantId,
+            text: note,
+            conversationId,
+          }),
+        );
+      },
+    });
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
     postToPort(
@@ -243,7 +257,6 @@ async function runConversation(
     }, RUN_WATCHDOG_MS);
   };
   armWatchdog();
-  let assistantText = "";
 
   if (provider instanceof AcpProvider) {
     provider.useConversation(conversationId, conversation.acpSessionId);

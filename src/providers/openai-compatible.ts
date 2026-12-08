@@ -7,6 +7,12 @@ import {
   type StreamEvents,
   type ToolDefinition,
 } from "./base";
+import { isModelUnavailableError } from "./model-errors";
+
+export interface ModelFallbackHooks {
+  candidates: (attempted: ReadonlySet<string>) => Promise<string[]>;
+  onFallback?: (from: string, to: string) => void | Promise<void>;
+}
 
 export interface OpenAICompatibleOptions {
   providerId: string;
@@ -15,6 +21,13 @@ export interface OpenAICompatibleOptions {
   apiKey: string;
   headers?: Record<string, string>;
   nativeWebSearch?: boolean;
+  fallbacks?: ModelFallbackHooks;
+}
+
+const MAX_MODEL_ATTEMPTS = 3;
+
+export function modelUnavailableMessage(model: string): string {
+  return `model ${model} is unavailable and no replacement could be determined — open the settings page to pick an available model`;
 }
 
 export const KIMI_BUILTIN_WEB_SEARCH_TOOL = "$web_search";
@@ -73,11 +86,16 @@ function nativeWebSearchFetch(providerId: string): typeof fetch {
 export class OpenAICompatibleProvider extends BaseLLMProvider {
   readonly id: string;
   private readonly options: OpenAICompatibleOptions;
+  private readonly attempted = new Set<string>();
+  private readonly failedModels = new Set<string>();
+  private cachedCandidates: string[] | null = null;
+  private currentModel: string;
 
   constructor(options: OpenAICompatibleOptions) {
     super();
     this.id = options.providerId;
     this.options = options;
+    this.currentModel = options.model;
   }
 
   async streamChat(
@@ -86,52 +104,124 @@ export class OpenAICompatibleProvider extends BaseLLMProvider {
     events: StreamEvents,
     signal?: AbortSignal,
   ): Promise<void> {
-    try {
-      const provider = createOpenAICompatible({
-        name: this.options.providerId,
-        baseURL: this.options.baseUrl,
-        apiKey: this.options.apiKey,
-        ...(this.options.headers ? { headers: this.options.headers } : {}),
-        ...(this.options.nativeWebSearch && supportsNativeWebSearch(this.options.providerId)
-          ? { fetch: nativeWebSearchFetch(this.options.providerId) }
-          : {}),
-      });
-
-      const toolSet: ToolSet = {};
-      for (const tool of tools) {
-        toolSet[tool.name] = {
-          description: tool.description,
-          inputSchema: jsonSchema(this.toWireTool(tool).parametersJsonSchema),
-        };
+    let model = this.currentModel;
+    if (this.failedModels.has(model)) {
+      const next = await this.nextCandidate();
+      if (next === null) {
+        events.onError(new Error(modelUnavailableMessage(model)));
+        return;
       }
-
-      const result = streamText({
-        model: provider.chatModel(this.options.model),
-        messages: messages.map(toModelMessage),
-        tools: toolSet,
-        ...(signal ? { abortSignal: signal } : {}),
-      });
-
-      for await (const part of result.fullStream) {
-        if (part.type === "text-delta") {
-          events.onDelta(part.text);
-        } else if (part.type === "reasoning-delta") {
-          events.onReasoningDelta?.(part.text);
-        } else if (part.type === "tool-call") {
-          events.onToolCall({
-            id: part.toolCallId,
-            name: part.toolName,
-            arguments: (part.input ?? {}) as Record<string, unknown>,
-            tabId: 0,
-          });
-        } else if (part.type === "error") {
-          throw part.error instanceof Error ? part.error : new Error(String(part.error));
-        }
-      }
-      events.onDone();
-    } catch (error) {
-      events.onError(error instanceof Error ? error : new Error(String(error)));
+      model = next;
+      this.currentModel = next;
     }
+
+    for (;;) {
+      this.attempted.add(model);
+      let emitted = false;
+      const guarded: StreamEvents = {
+        onDelta: (text) => {
+          emitted = true;
+          events.onDelta(text);
+        },
+        onReasoningDelta: (text) => {
+          emitted = true;
+          events.onReasoningDelta?.(text);
+        },
+        onToolCall: (call) => {
+          emitted = true;
+          events.onToolCall(call);
+        },
+        onDone: () => events.onDone(),
+        onError: () => {},
+      };
+      try {
+        await this.streamOnce(model, messages, tools, guarded, signal);
+        return;
+      } catch (error) {
+        const err = error instanceof Error ? error : new Error(String(error));
+        if (emitted || !isModelUnavailableError(err)) {
+          events.onError(err);
+          return;
+        }
+        this.failedModels.add(model);
+        const next = await this.nextCandidate();
+        if (next === null) {
+          events.onError(new Error(modelUnavailableMessage(model)));
+          return;
+        }
+        try {
+          await this.options.fallbacks?.onFallback?.(model, next);
+        } catch {
+          // a failing fallback hook must never break the retry
+        }
+        model = next;
+        this.currentModel = next;
+      }
+    }
+  }
+
+  private async nextCandidate(): Promise<string | null> {
+    if (!this.options.fallbacks) return null;
+    if (this.attempted.size >= MAX_MODEL_ATTEMPTS) return null;
+    if (this.cachedCandidates === null) {
+      try {
+        this.cachedCandidates = await this.options.fallbacks.candidates(this.attempted);
+      } catch {
+        this.cachedCandidates = [];
+      }
+    }
+    return this.cachedCandidates.find((id) => !this.attempted.has(id)) ?? null;
+  }
+
+  private async streamOnce(
+    model: string,
+    messages: ProviderMessage[],
+    tools: ToolDefinition[],
+    events: StreamEvents,
+    signal?: AbortSignal,
+  ): Promise<void> {
+    const provider = createOpenAICompatible({
+      name: this.options.providerId,
+      baseURL: this.options.baseUrl,
+      apiKey: this.options.apiKey,
+      ...(this.options.headers ? { headers: this.options.headers } : {}),
+      ...(this.options.nativeWebSearch && supportsNativeWebSearch(this.options.providerId)
+        ? { fetch: nativeWebSearchFetch(this.options.providerId) }
+        : {}),
+    });
+
+    const toolSet: ToolSet = {};
+    for (const tool of tools) {
+      toolSet[tool.name] = {
+        description: tool.description,
+        inputSchema: jsonSchema(this.toWireTool(tool).parametersJsonSchema),
+      };
+    }
+
+    const result = streamText({
+      model: provider.chatModel(model),
+      messages: messages.map(toModelMessage),
+      tools: toolSet,
+      ...(signal ? { abortSignal: signal } : {}),
+    });
+
+    for await (const part of result.fullStream) {
+      if (part.type === "text-delta") {
+        events.onDelta(part.text);
+      } else if (part.type === "reasoning-delta") {
+        events.onReasoningDelta?.(part.text);
+      } else if (part.type === "tool-call") {
+        events.onToolCall({
+          id: part.toolCallId,
+          name: part.toolName,
+          arguments: (part.input ?? {}) as Record<string, unknown>,
+          tabId: 0,
+        });
+      } else if (part.type === "error") {
+        throw part.error instanceof Error ? part.error : new Error(String(part.error));
+      }
+    }
+    events.onDone();
   }
 }
 
