@@ -64,6 +64,12 @@ function installChromeRuntime(options: { id?: string | undefined } = {}) {
   return { ports, runtime };
 }
 
+function portAt(ports: FakePort[], index: number): FakePort {
+  const port = ports[index];
+  if (!port) throw new Error(`expected a fake port at index ${index}`);
+  return port;
+}
+
 function chatSendEnvelope(): AnyEnvelope {
   return makeEnvelope("request", "chat.send", { text: "hi", tabId: 1, conversationId: "" });
 }
@@ -95,7 +101,7 @@ describe("createUiPortManager", () => {
     expect(ports).toHaveLength(1);
     expect(manager.status()).toBe("connected");
     expect(onConnect).toHaveBeenCalledTimes(1);
-    expect(onConnect).toHaveBeenCalledWith(false);
+    expect(onConnect).toHaveBeenCalledWith(false, expect.any(Function));
   });
 
   it("routes well-formed envelopes to onMessage and drops malformed ones", () => {
@@ -107,8 +113,8 @@ describe("createUiPortManager", () => {
       messageId: "m1",
       conversationId: "c1",
     });
-    ports[0].emit(envelope);
-    ports[0].emit({ definitely: "not an envelope" });
+    portAt(ports, 0).emit(envelope);
+    portAt(ports, 0).emit({ definitely: "not an envelope" });
 
     expect(onMessage).toHaveBeenCalledTimes(1);
     expect(onMessage).toHaveBeenCalledWith(envelope);
@@ -120,14 +126,14 @@ describe("createUiPortManager", () => {
     const onStatusChange = vi.fn();
     const manager = track(createUiPortManager({ onMessage: vi.fn(), onConnect, onStatusChange }));
 
-    ports[0].drop();
+    portAt(ports, 0).drop();
     expect(manager.status()).toBe("reconnecting");
     expect(onStatusChange).toHaveBeenCalledWith("reconnecting");
 
     vi.advanceTimersByTime(0);
     expect(ports).toHaveLength(2);
     expect(manager.status()).toBe("connected");
-    expect(onConnect).toHaveBeenNthCalledWith(2, true);
+    expect(onConnect).toHaveBeenNthCalledWith(2, true, expect.any(Function));
   });
 
   it("backs off 0/250/1000/2000/5000ms while connections stay unstable", () => {
@@ -135,9 +141,11 @@ describe("createUiPortManager", () => {
     track(createUiPortManager({ onMessage: vi.fn(), onConnect: vi.fn() }));
 
     const dropAndAdvance = (ms: number, expectedConnects: number) => {
-      ports[ports.length - 1].drop();
-      vi.advanceTimersByTime(ms - 1);
-      expect(ports.length).toBe(expectedConnects - 1);
+      ports[ports.length - 1]?.drop();
+      if (ms > 1) {
+        vi.advanceTimersByTime(ms - 1);
+        expect(ports.length).toBe(expectedConnects - 1);
+      }
       vi.advanceTimersByTime(1);
       expect(ports.length).toBe(expectedConnects);
     };
@@ -154,12 +162,12 @@ describe("createUiPortManager", () => {
     const { ports } = installChromeRuntime();
     track(createUiPortManager({ onMessage: vi.fn(), onConnect: vi.fn() }));
 
-    ports[0].drop();
+    portAt(ports, 0).drop();
     vi.advanceTimersByTime(0);
     expect(ports).toHaveLength(2);
 
     vi.advanceTimersByTime(5_000);
-    ports[1].drop();
+    portAt(ports, 1).drop();
     vi.advanceTimersByTime(0);
     expect(ports).toHaveLength(3);
   });
@@ -170,18 +178,18 @@ describe("createUiPortManager", () => {
 
     const envelope = chatSendEnvelope();
     expect(manager.post(envelope)).toBe(true);
-    expect(ports[0].sent).toContainEqual(envelope);
+    expect(portAt(ports, 0).sent).toContainEqual(envelope);
   });
 
   it("reconnects immediately when post() races a pending reconnect", () => {
     const { ports } = installChromeRuntime();
     const manager = track(createUiPortManager({ onMessage: vi.fn(), onConnect: vi.fn() }));
 
-    ports[0].drop();
+    portAt(ports, 0).drop();
     const envelope = chatSendEnvelope();
     expect(manager.post(envelope)).toBe(true);
     expect(ports).toHaveLength(2);
-    expect(ports[1].sent).toContainEqual(envelope);
+    expect(portAt(ports, 1).sent).toContainEqual(envelope);
 
     vi.advanceTimersByTime(10_000);
     expect(ports).toHaveLength(2);
@@ -191,11 +199,11 @@ describe("createUiPortManager", () => {
     const { ports } = installChromeRuntime();
     const manager = track(createUiPortManager({ onMessage: vi.fn(), onConnect: vi.fn() }));
 
-    ports[0].disconnected = true;
+    portAt(ports, 0).disconnected = true;
     const envelope = chatSendEnvelope();
     expect(manager.post(envelope)).toBe(true);
     expect(ports).toHaveLength(2);
-    expect(ports[1].sent).toContainEqual(envelope);
+    expect(portAt(ports, 1).sent).toContainEqual(envelope);
   });
 
   it("goes dead on context invalidation: no reconnects, post() returns false", () => {
@@ -206,7 +214,7 @@ describe("createUiPortManager", () => {
     );
 
     runtime.id = undefined;
-    ports[0].drop();
+    portAt(ports, 0).drop();
 
     expect(manager.status()).toBe("dead");
     expect(onStatusChange).toHaveBeenCalledWith("dead");
@@ -234,7 +242,7 @@ describe("createUiPortManager", () => {
     const onMessage = vi.fn();
     const manager = createUiPortManager({ onMessage, onConnect: vi.fn() });
 
-    ports[0].drop();
+    portAt(ports, 0).drop();
     manager.dispose();
     vi.advanceTimersByTime(60_000);
     expect(ports).toHaveLength(1);
@@ -248,8 +256,10 @@ describe("createUiPortManager", () => {
     const manager = createUiPortManager({ onMessage, onConnect: vi.fn() });
 
     manager.dispose();
-    expect(ports[0].disconnected).toBe(true);
-    ports[0].emit(makeEnvelope("event", "chat.done", { messageId: "m", conversationId: "c" }));
+    expect(portAt(ports, 0).disconnected).toBe(true);
+    portAt(ports, 0).emit(
+      makeEnvelope("event", "chat.done", { messageId: "m", conversationId: "c" }),
+    );
     expect(onMessage).not.toHaveBeenCalled();
     expect(manager.post(chatSendEnvelope())).toBe(false);
   });

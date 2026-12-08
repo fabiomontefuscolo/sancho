@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useExternalStoreRuntime, type ThreadMessageLike } from "@assistant-ui/react";
-import { UI_PORT_NAME, isEnvelope, makeEnvelope, type AnyEnvelope } from "../../bridge/messages";
+import { isEnvelope, makeEnvelope, type AnyEnvelope } from "../../bridge/messages";
+import { createUiPortManager, type UiPortManager, type UiPortPost } from "../../bridge/ui-port";
 import { toThreadListAdapter } from "../threadlist-adapter";
 import type { Conversation, ConversationSummary, Message } from "../../types";
 
@@ -85,7 +86,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
   const [pendingPermission, setPendingPermission] = useState<PendingPermission | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState("");
-  const portRef = useRef<chrome.runtime.Port | null>(null);
+  const managerRef = useRef<UiPortManager | null>(null);
   const liveRef = useRef<Map<string, LiveAssistant>>(new Map());
   const lastAssistantIdRef = useRef<string | null>(null);
   const currentConversationIdRef = useRef<string | null>(null);
@@ -95,9 +96,6 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
   activeConversationRef.current = activeConversationId;
 
   useEffect(() => {
-    const port = chrome.runtime.connect({ name: UI_PORT_NAME });
-    portRef.current = port;
-
     const getLive = (messageId: string): LiveAssistant => {
       let live = liveRef.current.get(messageId);
       if (!live) {
@@ -282,10 +280,18 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       }
     };
 
-    port.onMessage.addListener(listener);
-    port.postMessage(makeEnvelope("request", "conversation.get", {}));
-    port.postMessage(makeEnvelope("request", "conversations.list", {}));
-    return () => port.disconnect();
+    const manager = createUiPortManager({
+      onMessage: listener,
+      onConnect: (_isReconnect, post: UiPortPost) => {
+        post(makeEnvelope("request", "conversation.get", {}));
+        post(makeEnvelope("request", "conversations.list", {}));
+      },
+    });
+    managerRef.current = manager;
+    return () => {
+      managerRef.current = null;
+      manager.dispose();
+    };
   }, []);
 
   const runtime = useExternalStoreRuntime({
@@ -295,25 +301,25 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
     adapters: {
       threadList: toThreadListAdapter(conversations, activeConversationId, {
         onNew: () => {
-          portRef.current?.postMessage(makeEnvelope("request", "conversations.new", {}));
+          managerRef.current?.post(makeEnvelope("request", "conversations.new", {}));
         },
         onSelect: (conversationId) => {
-          portRef.current?.postMessage(
+          managerRef.current?.post(
             makeEnvelope("request", "conversations.select", { conversationId }),
           );
         },
         onDelete: (conversationId) => {
-          portRef.current?.postMessage(
+          managerRef.current?.post(
             makeEnvelope("request", "conversations.delete", { conversationId }),
           );
         },
       }),
     },
     onCancel: async () => {
-      portRef.current?.postMessage(makeEnvelope("request", "chat.cancel", {}));
+      managerRef.current?.post(makeEnvelope("request", "chat.cancel", {}));
     },
     onReload: async () => {
-      portRef.current?.postMessage(makeEnvelope("request", "chat.regenerate", {}));
+      managerRef.current?.post(makeEnvelope("request", "chat.regenerate", {}));
     },
     onNew: async (message) => {
       const text = message.content
@@ -331,7 +337,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
           createdAt: new Date(),
         },
       ]);
-      portRef.current?.postMessage(
+      managerRef.current?.post(
         makeEnvelope("request", "chat.send", {
           text,
           tabId: tabIdRef.current,
@@ -347,23 +353,19 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       consentRequired,
       grantConsent: () => {
         setConsentRequired(false);
-        portRef.current?.postMessage(
-          makeEnvelope("request", "screenshot.consent", { granted: true }),
-        );
+        managerRef.current?.post(makeEnvelope("request", "screenshot.consent", { granted: true }));
       },
       diagnosticsConsentRequired,
       grantDiagnosticsConsent: () => {
         setDiagnosticsConsentRequired(false);
-        portRef.current?.postMessage(
-          makeEnvelope("request", "diagnostics.consent", { granted: true }),
-        );
+        managerRef.current?.post(makeEnvelope("request", "diagnostics.consent", { granted: true }));
       },
       agentState,
       isRunning,
       pendingPermission,
       resolvePermission: (optionId: string | null) => {
         if (!pendingPermission) return;
-        portRef.current?.postMessage(
+        managerRef.current?.post(
           makeEnvelope("request", "permission.response", {
             requestId: pendingPermission.requestId,
             optionId,
@@ -374,18 +376,18 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       conversations,
       activeConversationId,
       requestConversations: () => {
-        portRef.current?.postMessage(makeEnvelope("request", "conversations.list", {}));
+        managerRef.current?.post(makeEnvelope("request", "conversations.list", {}));
       },
       selectConversation: (conversationId: string) => {
-        portRef.current?.postMessage(
+        managerRef.current?.post(
           makeEnvelope("request", "conversations.select", { conversationId }),
         );
       },
       newConversation: () => {
-        portRef.current?.postMessage(makeEnvelope("request", "conversations.new", {}));
+        managerRef.current?.post(makeEnvelope("request", "conversations.new", {}));
       },
       deleteConversation: (conversationId: string) => {
-        portRef.current?.postMessage(
+        managerRef.current?.post(
           makeEnvelope("request", "conversations.delete", { conversationId }),
         );
       },

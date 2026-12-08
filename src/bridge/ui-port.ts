@@ -2,9 +2,16 @@ import { isEnvelope, UI_PORT_NAME, type AnyEnvelope } from "./messages";
 
 export type UiPortStatus = "connecting" | "connected" | "reconnecting" | "dead";
 
+export type UiPortPost = (envelope: AnyEnvelope) => boolean;
+
 export interface UiPortManagerOptions {
   onMessage: (envelope: AnyEnvelope) => void;
-  onConnect: (isReconnect: boolean) => void;
+  /**
+   * Called after every successful (re)connect. May fire synchronously during
+   * createUiPortManager(); use the provided post function (not the manager
+   * variable) to issue resync requests.
+   */
+  onConnect: (isReconnect: boolean, post: UiPortPost) => void;
   onStatusChange?: (status: UiPortStatus) => void;
 }
 
@@ -107,7 +114,7 @@ export function createUiPortManager(options: UiPortManagerOptions): UiPortManage
       stableTimer = null;
       attempt = 0;
     }, STABLE_RESET_MS);
-    options.onConnect(everConnected);
+    options.onConnect(everConnected, post);
     everConnected = true;
     return next;
   }

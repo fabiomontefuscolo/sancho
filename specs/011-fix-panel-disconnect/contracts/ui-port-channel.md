@@ -14,6 +14,8 @@ import type { AnyEnvelope } from "./messages";
 
 export type UiPortStatus = "connecting" | "connected" | "reconnecting" | "dead";
 
+export type UiPortPost = (envelope: AnyEnvelope) => boolean;
+
 export interface UiPortManagerOptions {
   /** Called for every well-formed envelope arriving on the live port. */
   onMessage: (envelope: AnyEnvelope) => void;
@@ -21,8 +23,10 @@ export interface UiPortManagerOptions {
    * Called after every successful (re)connect.
    * isReconnect=false on first connect, true afterwards.
    * Consumers MUST resynchronize their state here.
+   * May fire synchronously during createUiPortManager(); use the provided
+   * post function (not the manager variable) to issue resync requests.
    */
-  onConnect: (isReconnect: boolean) => void;
+  onConnect: (isReconnect: boolean, post: UiPortPost) => void;
   /** Optional status observer (e.g. to render the dead-context banner). */
   onStatusChange?: (status: UiPortStatus) => void;
 }
