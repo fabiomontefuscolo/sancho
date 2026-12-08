@@ -34,6 +34,8 @@ import {
 import { makeCopilotAuthHandlers } from "../src/agent/copilot-auth-handler";
 import { logEvent } from "../src/agent/log";
 import {
+  holdKeepAlive,
+  releaseKeepAlive,
   startPersistentKeepAlive,
   stopPersistentKeepAlive,
   touchKeepAlive,
@@ -209,9 +211,13 @@ export default defineBackground(() => {
   );
   registerHandler("copilot.models.list", async (_envelope, port) => copilotAuth.handleModels(port));
   chrome.runtime.onConnect.addListener((port) => {
+    if (port.name === UI_PORT_NAME) holdKeepAlive(port);
     handlePortConnection(port);
     setActiveUiPort(port);
-    port.onDisconnect.addListener(() => setActiveUiPort(null));
+    port.onDisconnect.addListener(() => {
+      setActiveUiPort(null);
+      if (port.name === UI_PORT_NAME) releaseKeepAlive(port);
+    });
   });
   chrome.runtime.onMessage.addListener((message: unknown, sender, sendResponse) => {
     if (
