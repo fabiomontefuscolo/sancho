@@ -115,7 +115,7 @@ error was shown instead of a false "saved".
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T014 [P] [US3] Write failing component tests in tests/component/options.test.tsx (extend existing file with the extended mock-port): `simulateDisconnect()` → auto-reconnect posts `actions.list` + `settings.get` on the new port (FR-007); `saveSettings` after reconnect is delivered; when `post()` ultimately fails the bridge exposes a visible error and does not present the change as saved (FR-008, SC-004)
+- [x] T014 [P] [US3] Write failing component tests in tests/component/options-bridge.test.tsx (new file — options.test.tsx mocks useOptionsBridge itself, so the real hook cannot be tested there): `simulateDisconnect()` → auto-reconnect posts `actions.list` + `settings.get` on the new port (FR-007); `saveSettings` after reconnect is delivered; when `post()` ultimately fails the bridge exposes a visible error and does not present the change as saved (FR-008, SC-004)
 
 ### Implementation for User Story 3
 
