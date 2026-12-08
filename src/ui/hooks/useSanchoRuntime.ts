@@ -92,6 +92,8 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
   const liveRef = useRef<Map<string, LiveAssistant>>(new Map());
   const lastAssistantIdRef = useRef<string | null>(null);
   const currentConversationIdRef = useRef<string | null>(null);
+  const isRunningRef = useRef(false);
+  const orphansRef = useRef<ThreadMessageLike[]>([]);
   const tabIdRef = useRef(tabId);
   tabIdRef.current = tabId;
   const activeConversationRef = useRef("");
@@ -172,6 +174,40 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       if (changed) renderLive(messageId);
     };
 
+    const interruptActiveRun = () => {
+      if (!isRunningRef.current) return;
+      isRunningRef.current = false;
+      setIsRunning(false);
+      setAgentState(null);
+      for (const id of liveRef.current.keys()) settleTools(id);
+      const messageId = lastAssistantIdRef.current;
+      if (!messageId) return;
+      const live = liveRef.current.get(messageId);
+      if (!live) return;
+      const orphan: ThreadMessageLike = {
+        id: messageId,
+        role: "assistant",
+        content: buildLiveContent(live),
+        createdAt: new Date(),
+        status: {
+          type: "incomplete",
+          reason: "error",
+          error: "interrupted — the background service restarted; regenerate to retry",
+        },
+      };
+      orphansRef.current = [...orphansRef.current.filter((o) => o.id !== messageId), orphan];
+      liveRef.current.delete(messageId);
+      setMessages((prev) => {
+        const existing = prev.findIndex((message) => message.id === messageId);
+        if (existing >= 0) {
+          const copy = [...prev];
+          copy[existing] = orphan;
+          return copy;
+        }
+        return [...prev, orphan];
+      });
+    };
+
     const isForActiveConversation = (conversationId: string | undefined) =>
       conversationId === undefined ||
       activeConversationRef.current === "" ||
@@ -193,10 +229,12 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
         ) {
           settleTools(lastAssistantIdRef.current);
         }
+        isRunningRef.current = false;
         setIsRunning(false);
         setAgentState(null);
       } else if (envelope.type === "chat.error") {
         if (!isForActiveConversation(envelope.payload.conversationId)) return;
+        isRunningRef.current = false;
         setIsRunning(false);
         setAgentState(null);
         if (envelope.payload.message === "consent_required") {
@@ -247,6 +285,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
         setActiveConversationId(conversation.id);
         if (!sameConversation) {
           liveRef.current.clear();
+          orphansRef.current = [];
           lastAssistantIdRef.current = null;
           setMessages(conversation.messages.map(toThreadMessage));
           return;
@@ -255,8 +294,8 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
         for (const id of liveRef.current.keys()) {
           if (!persistedIds.has(id)) liveRef.current.delete(id);
         }
-        setMessages(
-          conversation.messages.map((message) => {
+        setMessages([
+          ...conversation.messages.map((message) => {
             const threadMessage = toThreadMessage(message);
             const live = liveRef.current.get(message.id);
             if (live && (live.reasoning || live.tools.size > 0) && message.role === "assistant") {
@@ -268,7 +307,8 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
             }
             return threadMessage;
           }),
-        );
+          ...orphansRef.current.filter((orphan) => !persistedIds.has(String(orphan.id))),
+        ]);
       } else if (envelope.type === "conversations.state") {
         setConversations(envelope.payload.conversations);
         setActiveConversationId(envelope.payload.activeConversationId);
@@ -290,6 +330,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       },
       onStatusChange: (status) => {
         if (status === "dead") setChannelDead(true);
+        if (status === "reconnecting" || status === "dead") interruptActiveRun();
       },
     });
     managerRef.current = manager;
@@ -332,6 +373,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
         .map((part) => part.text)
         .join("");
       if (!text) return;
+      isRunningRef.current = true;
       setIsRunning(true);
       setMessages((prev) => [
         ...prev,
@@ -351,6 +393,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
           }),
         ) ?? false;
       if (!delivered) {
+        isRunningRef.current = false;
         setIsRunning(false);
         setMessages((prev) => [
           ...prev,
