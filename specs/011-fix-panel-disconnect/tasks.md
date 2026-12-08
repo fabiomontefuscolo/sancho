@@ -61,7 +61,7 @@ active while the panel is open.
 
 > **NOTE: Write these tests FIRST, ensure they FAIL before implementation**
 
-- [ ] T004 [P] [US1] Write failing component test in tests/component/port-reconnect.test.tsx: mount ChatPanel (via existing sidepanel test patterns + extended mock-port) → `simulateDisconnect()` → assert `chrome.runtime.connect` called again and resync requests `conversation.get` + `conversations.list` are posted on the new port (FR-002); a message sent after reconnect is delivered on the new port (FR-001); a same-conversation `conversation.state` resync preserves visible history without duplicates (SC-001)
+- [x] T004 [P] [US1] Write failing component test in tests/component/port-reconnect.test.tsx: mount ChatPanel (via existing sidepanel test patterns + extended mock-port) → `simulateDisconnect()` → assert `chrome.runtime.connect` called again and resync requests `conversation.get` + `conversations.list` are posted on the new port (FR-002); a message sent after reconnect is delivered on the new port (FR-001); a same-conversation `conversation.state` resync preserves visible history without duplicates (SC-001)
 - [ ] T005 [P] [US1] Write failing unit tests in tests/unit/keepalive.test.ts (extend existing file): `holdKeepAlive(token)`/`releaseKeepAlive(token)` refcount via a Set; interval runs while holds non-empty OR ACP grace active; the 15-minute grace timer MUST NOT stop the interval while any hold exists; interval stops when the last hold is released and no grace is active; duplicate hold/release of the same token is a no-op (FR-006, data-model.md KeepaliveHoldRegistry)
 
 ### Implementation for User Story 1
