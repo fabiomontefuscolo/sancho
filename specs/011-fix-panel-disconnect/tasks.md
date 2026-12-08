@@ -119,7 +119,7 @@ error was shown instead of a false "saved".
 
 ### Implementation for User Story 3
 
-- [ ] T015 [US3] Rewire src/ui/hooks/useOptionsBridge.ts to `createUiPortManager` (depends on T003, T014): `onConnect` posts `actions.list` + `settings.get`; route all requests (actions.upsert/delete, settings.set, copilot.auth.*, copilot.models.list) through `manager.post`; on `false` return set the existing `error` state to `could not reach the background service — change not saved; please retry`; `dispose()` in the effect cleanup
+- [x] T015 [US3] Rewire src/ui/hooks/useOptionsBridge.ts to `createUiPortManager` (depends on T003, T014): `onConnect` posts `actions.list` + `settings.get`; route all requests (actions.upsert/delete, settings.set, copilot.auth.*, copilot.models.list) through `manager.post`; on `false` return set the existing `error` state to `could not reach the background service — change not saved; please retry`; `dispose()` in the effect cleanup
 
 **Checkpoint**: quickstart S4 passes — all user stories independently functional
 

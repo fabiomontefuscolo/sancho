@@ -1,12 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  UI_PORT_NAME,
   isEnvelope,
   makeEnvelope,
   type AnyEnvelope,
   type CopilotAuthStatePayload,
   type CopilotModelsPayload,
 } from "../../bridge/messages";
+import { createUiPortManager, type UiPortManager, type UiPortPost } from "../../bridge/ui-port";
 import type { Action, ProviderConfig } from "../../types";
 
 export interface OptionsState {
@@ -27,15 +27,13 @@ export function useOptionsBridge() {
     copilotAuth: { status: "disconnected" },
     copilotModels: { models: [] },
   });
-  const portRef = useRef<chrome.runtime.Port | null>(null);
+  const managerRef = useRef<UiPortManager | null>(null);
   const actionListeners = useRef(new Set<(actions: Action[]) => void>());
   const settingsListeners = useRef(
     new Set<(state: { config: ProviderConfig | null; hasApiKey: boolean }) => void>(),
   );
 
   useEffect(() => {
-    const port = chrome.runtime.connect({ name: UI_PORT_NAME });
-    portRef.current = port;
     const listener = (raw: unknown) => {
       if (!isEnvelope(raw)) return;
       const envelope = raw as AnyEnvelope;
@@ -57,21 +55,39 @@ export function useOptionsBridge() {
         setState((prev) => ({ ...prev, copilotModels: envelope.payload }));
       }
     };
-    port.onMessage.addListener(listener);
-    port.postMessage(makeEnvelope("request", "actions.list", {}));
-    port.postMessage(makeEnvelope("request", "settings.get", {}));
-    return () => port.disconnect();
+    const manager = createUiPortManager({
+      onMessage: listener,
+      onConnect: (_isReconnect, post: UiPortPost) => {
+        post(makeEnvelope("request", "actions.list", {}));
+        post(makeEnvelope("request", "settings.get", {}));
+      },
+    });
+    managerRef.current = manager;
+    return () => {
+      managerRef.current = null;
+      manager.dispose();
+    };
   }, []);
+
+  const postOrError = (envelope: AnyEnvelope, message?: string): void => {
+    const delivered = managerRef.current?.post(envelope) ?? false;
+    if (!delivered) {
+      setState((prev) => ({
+        ...prev,
+        error: message ?? "could not reach the background service — change not saved; please retry",
+      }));
+    }
+  };
 
   return useMemo(
     () => ({
       ...state,
       upsertAction: (action: Action) =>
-        portRef.current?.postMessage(makeEnvelope("request", "actions.upsert", { action })),
+        postOrError(makeEnvelope("request", "actions.upsert", { action })),
       deleteAction: (actionId: string) =>
-        portRef.current?.postMessage(makeEnvelope("request", "actions.delete", { actionId })),
+        postOrError(makeEnvelope("request", "actions.delete", { actionId })),
       saveSettings: (config: ProviderConfig, apiKey?: string) =>
-        portRef.current?.postMessage(
+        postOrError(
           makeEnvelope("request", "settings.set", {
             config,
             ...(apiKey !== undefined ? { apiKey } : {}),
@@ -79,13 +95,25 @@ export function useOptionsBridge() {
         ),
       clearError: () => setState((prev) => ({ ...prev, error: null })),
       copilotAuthStart: () =>
-        portRef.current?.postMessage(makeEnvelope("request", "copilot.auth.start", {})),
+        postOrError(
+          makeEnvelope("request", "copilot.auth.start", {}),
+          "could not reach the background service — please retry",
+        ),
       copilotAuthStatus: () =>
-        portRef.current?.postMessage(makeEnvelope("request", "copilot.auth.status", {})),
+        postOrError(
+          makeEnvelope("request", "copilot.auth.status", {}),
+          "could not reach the background service — please retry",
+        ),
       copilotAuthDisconnect: () =>
-        portRef.current?.postMessage(makeEnvelope("request", "copilot.auth.disconnect", {})),
+        postOrError(
+          makeEnvelope("request", "copilot.auth.disconnect", {}),
+          "could not reach the background service — please retry",
+        ),
       copilotModelsList: () =>
-        portRef.current?.postMessage(makeEnvelope("request", "copilot.models.list", {})),
+        postOrError(
+          makeEnvelope("request", "copilot.models.list", {}),
+          "could not reach the background service — please retry",
+        ),
       subscribeActions: (listener: (actions: Action[]) => void) => {
         actionListeners.current.add(listener);
         listener(state.actions);
