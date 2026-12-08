@@ -30,7 +30,7 @@ changes; plan.md and quickstart.md name the exact suites.
 
 **Purpose**: Test infrastructure shared by all stories' component tests
 
-- [ ] T001 Extend tests/component/helpers/mock-port.ts: track `onDisconnect` listeners, add `simulateDisconnect()`, make `chrome.runtime.connect` return a fresh MockPort per call and expose a `ports: MockPort[]` list of all created ports
+- [x] T001 Extend tests/component/helpers/mock-port.ts: track `onDisconnect` listeners, add `simulateDisconnect()`, make `chrome.runtime.connect` return a fresh MockPort per call and expose a `ports: MockPort[]` list of all created ports
 
 ---
 

@@ -1,40 +1,78 @@
 import { vi } from "vitest";
 
 export interface MockPort {
+  name: string;
   sent: unknown[];
-  emit(message: unknown): void;
+  disconnected: boolean;
   postMessage(message: unknown): void;
   onMessage: { addListener(listener: (message: unknown) => void): void };
   onDisconnect: { addListener(listener: () => void): void };
   disconnect(): void;
-  name: string;
+  emit(message: unknown): void;
+  simulateDisconnect(): void;
 }
 
-export function installMockPort(): MockPort {
-  const listeners: Array<(message: unknown) => void> = [];
+export interface MockPortHarness extends MockPort {
+  ports: MockPort[];
+  latest(): MockPort;
+  invalidateContext(): void;
+}
+
+function createMockPort(): MockPort {
+  const messageListeners: Array<(message: unknown) => void> = [];
+  const disconnectListeners: Array<() => void> = [];
   const port: MockPort = {
     name: "sancho-ui",
     sent: [],
+    disconnected: false,
     postMessage(message: unknown) {
-      this.sent.push(message);
+      if (port.disconnected) throw new Error("Attempting to use a disconnected port object");
+      port.sent.push(message);
     },
     onMessage: {
       addListener(listener: (message: unknown) => void) {
-        listeners.push(listener);
+        messageListeners.push(listener);
       },
     },
-    onDisconnect: { addListener: () => {} },
-    disconnect: () => {},
+    onDisconnect: {
+      addListener(listener: () => void) {
+        disconnectListeners.push(listener);
+      },
+    },
+    disconnect() {
+      port.disconnected = true;
+    },
     emit(message: unknown) {
-      listeners.forEach((listener) => listener(message));
+      if (port.disconnected) return;
+      messageListeners.forEach((listener) => listener(message));
+    },
+    simulateDisconnect() {
+      if (port.disconnected) return;
+      port.disconnected = true;
+      disconnectListeners.forEach((listener) => listener());
     },
   };
-
-  vi.stubGlobal("chrome", {
-    runtime: {
-      connect: vi.fn(() => port),
-      openOptionsPage: vi.fn(),
-    },
-  });
   return port;
+}
+
+export function installMockPort(): MockPortHarness {
+  const ports: MockPort[] = [createMockPort()];
+  const runtime = {
+    id: "test-extension" as string | undefined,
+    connect: vi.fn(() => {
+      const index = runtime.connect.mock.calls.length - 1;
+      if (index >= ports.length) ports.push(createMockPort());
+      return ports[index];
+    }),
+    openOptionsPage: vi.fn(),
+  };
+  vi.stubGlobal("chrome", { runtime });
+
+  const first = ports[0] as MockPortHarness;
+  first.ports = ports;
+  first.latest = () => ports[ports.length - 1];
+  first.invalidateContext = () => {
+    runtime.id = undefined;
+  };
+  return first;
 }
