@@ -98,3 +98,66 @@ describe("ChatPanel port reconnection", () => {
     expect(screen.getAllByText("first message")).toHaveLength(1);
   });
 });
+
+describe("ChatPanel failure honesty", () => {
+  let harness: MockPortHarness;
+  let port: MockPort;
+
+  beforeEach(() => {
+    harness = installMockPort();
+    port = harness.ports[0] as MockPort;
+  });
+
+  it("shows an inline error and keeps the composer usable when delivery fails", async () => {
+    render(<ChatPanel tabId={7} />);
+    harness.invalidateContext();
+    port.simulateDisconnect();
+    await waitFor(() => expect(harness.ports.length).toBe(1));
+
+    const input = screen.getByRole("textbox", { name: /message/i });
+    await userEvent.type(input, "doomed message{Enter}");
+
+    await screen.findByText(/could not be delivered/i);
+    expect(screen.getByRole("button", { name: /send/i })).toBeInTheDocument();
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("marks an in-flight reply as interrupted when the worker dies mid-run", async () => {
+    render(<ChatPanel tabId={7} />);
+    port.emit(conversationState("c1", "first message"));
+    await screen.findByText("first message");
+
+    const input = screen.getByRole("textbox", { name: /message/i });
+    await userEvent.type(input, "second message{Enter}");
+    port.emit({
+      kind: "event",
+      type: "chat.state",
+      id: "s1",
+      payload: { state: "planning", conversationId: "c1" },
+    });
+    port.emit({
+      kind: "event",
+      type: "chat.delta",
+      id: "d1",
+      payload: { messageId: "m-live", text: "Partial answer", conversationId: "c1" },
+    });
+    await screen.findByText(/Partial answer/);
+
+    port.simulateDisconnect();
+    await screen.findByText(/interrupted — the background service restarted; regenerate to retry/);
+    expect(screen.queryByRole("status")).toBeNull();
+
+    await waitFor(() => expect(harness.ports.length).toBe(2));
+    const reconnected = harness.latest();
+    reconnected.emit(conversationState("c1", "first message"));
+    await waitFor(() => expect(screen.getAllByText(/Partial answer/)).toHaveLength(1));
+  });
+
+  it("shows reopen guidance when the extension context is permanently gone", async () => {
+    render(<ChatPanel tabId={7} />);
+    harness.invalidateContext();
+    port.simulateDisconnect();
+
+    await screen.findByText(/reopen this panel/i);
+  });
+});
