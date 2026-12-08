@@ -217,7 +217,9 @@ async function runConversation(
 
   const storedSession = await getAgentSession();
   const session =
-    storedSession && storedSession.conversationId === conversationId
+    storedSession &&
+    storedSession.conversationId === conversationId &&
+    (storedSession.state === "done" || storedSession.state === "stopped")
       ? storedSession
       : newAgentSession(conversationId);
   const abort = new AbortController();

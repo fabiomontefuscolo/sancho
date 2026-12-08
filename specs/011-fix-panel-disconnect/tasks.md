@@ -95,7 +95,7 @@ reload the extension with the panel open → reopen guidance instead of silent f
 
 - [x] T011 [US2] Delivery-failure and dead-state surfacing in src/ui/hooks/useSanchoRuntime.ts and src/ui/components/chat.tsx (depends on T006, T009): when `manager.post()` returns `false` for `chat.send`, render an inline error on the pending assistant entry via the existing `chat.error` rendering path and reset `isRunning`/`agentState`; expose manager status from the hook and render a persistent "extension was reloaded — reopen this panel" banner in ChatPanel when status is `dead`
 - [x] T012 [US2] Mid-run interruption marking in src/ui/hooks/useSanchoRuntime.ts (depends on T011, same file — sequential): on disconnect while `isRunning`, settle all open tool entries, append the interruption notice to the live assistant entry, clear busy state, and retain the partial text as a local-only entry across same-conversation resyncs until the active conversation changes (never auto-resend — research Decision 5)
-- [ ] T013 [US2] Stale-session guard in src/agent/chat-handler.ts `runConversation` (depends on T010): discard the stored AgentSession and start fresh (`newAgentSession`) unless its state is terminal-clean, so a worker killed mid-run cannot leak a partially consumed iteration budget into the next run
+- [x] T013 [US2] Stale-session guard in src/agent/chat-handler.ts `runConversation` (depends on T010): discard the stored AgentSession and start fresh (`newAgentSession`) unless its state is terminal-clean, so a worker killed mid-run cannot leak a partially consumed iteration budget into the next run
 
 **Checkpoint**: quickstart S2 + S3 pass — User Stories 1 AND 2 both work independently
 
