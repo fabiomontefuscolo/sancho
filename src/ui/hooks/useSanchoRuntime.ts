@@ -67,6 +67,7 @@ export interface SanchoRuntime {
   grantDiagnosticsConsent: () => void;
   agentState: string | null;
   isRunning: boolean;
+  channelDead: boolean;
   pendingPermission: PendingPermission | null;
   resolvePermission: (optionId: string | null) => void;
   conversations: ConversationSummary[];
@@ -83,6 +84,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
   const [consentRequired, setConsentRequired] = useState(false);
   const [diagnosticsConsentRequired, setDiagnosticsConsentRequired] = useState(false);
   const [agentState, setAgentState] = useState<string | null>(null);
+  const [channelDead, setChannelDead] = useState(false);
   const [pendingPermission, setPendingPermission] = useState<PendingPermission | null>(null);
   const [conversations, setConversations] = useState<ConversationSummary[]>([]);
   const [activeConversationId, setActiveConversationId] = useState("");
@@ -286,6 +288,9 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
         post(makeEnvelope("request", "conversation.get", {}));
         post(makeEnvelope("request", "conversations.list", {}));
       },
+      onStatusChange: (status) => {
+        if (status === "dead") setChannelDead(true);
+      },
     });
     managerRef.current = manager;
     return () => {
@@ -337,13 +342,33 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
           createdAt: new Date(),
         },
       ]);
-      managerRef.current?.post(
-        makeEnvelope("request", "chat.send", {
-          text,
-          tabId: tabIdRef.current,
-          conversationId: "",
-        }),
-      );
+      const delivered =
+        managerRef.current?.post(
+          makeEnvelope("request", "chat.send", {
+            text,
+            tabId: tabIdRef.current,
+            conversationId: "",
+          }),
+        ) ?? false;
+      if (!delivered) {
+        setIsRunning(false);
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: crypto.randomUUID(),
+            role: "assistant",
+            content: [{ type: "text", text: "" }],
+            createdAt: new Date(),
+            status: {
+              type: "incomplete",
+              reason: "error",
+              error:
+                "message could not be delivered — the background service is unreachable. " +
+                "Reopen the panel and try again.",
+            },
+          },
+        ]);
+      }
     },
   });
 
@@ -362,6 +387,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       },
       agentState,
       isRunning,
+      channelDead,
       pendingPermission,
       resolvePermission: (optionId: string | null) => {
         if (!pendingPermission) return;
@@ -398,6 +424,7 @@ export function useSanchoRuntime(tabId: number): SanchoRuntime {
       diagnosticsConsentRequired,
       agentState,
       isRunning,
+      channelDead,
       pendingPermission,
       conversations,
       activeConversationId,

@@ -144,6 +144,7 @@ export function ChatPanel({ tabId }: { tabId: number }) {
     grantDiagnosticsConsent,
     agentState,
     isRunning,
+    channelDead,
     pendingPermission,
     resolvePermission,
     requestConversations,
@@ -184,6 +185,11 @@ export function ChatPanel({ tabId }: { tabId: number }) {
             ⚙
           </button>
         </div>
+        {channelDead && (
+          <div className="sancho-consent-banner" role="alert">
+            <span>Sancho was reloaded or updated — reopen this panel to reconnect.</span>
+          </div>
+        )}
         {pendingPermission && (
           <div className="sancho-consent-banner" role="alert">
             <span>The agent requests permission: {pendingPermission.title}</span>
