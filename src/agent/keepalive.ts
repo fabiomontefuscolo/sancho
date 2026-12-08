@@ -12,14 +12,37 @@ export function startKeepAlive(): () => void {
 
 let persistentInterval: ReturnType<typeof setInterval> | null = null;
 let graceTimer: ReturnType<typeof setTimeout> | null = null;
+const holds = new Set<object>();
+
+function ensureInterval(): void {
+  if (persistentInterval) return;
+  persistentInterval = setInterval(() => {
+    void chrome.runtime.getPlatformInfo();
+  }, KEEPALIVE_INTERVAL_MS);
+  logEvent("persistent keep-alive started");
+}
+
+function stopIntervalIfUnneeded(): void {
+  if (holds.size > 0 || graceTimer) return;
+  if (persistentInterval) {
+    clearInterval(persistentInterval);
+    persistentInterval = null;
+    logEvent("persistent keep-alive stopped");
+  }
+}
+
+export function holdKeepAlive(token: object): void {
+  holds.add(token);
+  ensureInterval();
+}
+
+export function releaseKeepAlive(token: object): void {
+  holds.delete(token);
+  stopIntervalIfUnneeded();
+}
 
 export function startPersistentKeepAlive(): void {
-  if (!persistentInterval) {
-    persistentInterval = setInterval(() => {
-      void chrome.runtime.getPlatformInfo();
-    }, KEEPALIVE_INTERVAL_MS);
-    logEvent("persistent keep-alive started");
-  }
+  ensureInterval();
   touchKeepAlive();
 }
 
@@ -27,7 +50,8 @@ export function touchKeepAlive(): void {
   if (!persistentInterval) return;
   if (graceTimer) clearTimeout(graceTimer);
   graceTimer = setTimeout(() => {
-    stopPersistentKeepAlive();
+    graceTimer = null;
+    stopIntervalIfUnneeded();
   }, KEEPALIVE_GRACE_MS);
 }
 
@@ -36,11 +60,7 @@ export function stopPersistentKeepAlive(): void {
     clearTimeout(graceTimer);
     graceTimer = null;
   }
-  if (persistentInterval) {
-    clearInterval(persistentInterval);
-    persistentInterval = null;
-    logEvent("persistent keep-alive stopped");
-  }
+  stopIntervalIfUnneeded();
 }
 
 export function isPersistentKeepAliveRunning(): boolean {

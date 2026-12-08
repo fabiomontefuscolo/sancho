@@ -67,7 +67,7 @@ active while the panel is open.
 ### Implementation for User Story 1
 
 - [x] T006 [US1] Rewire src/ui/hooks/useSanchoRuntime.ts to `createUiPortManager` (depends on T003, T004): one manager per mount; existing envelope listener moves into `onMessage`; `onConnect` posts `conversation.get` + `conversations.list`; route every outbound request (`onNew` chat.send, `onCancel`, `onReload`, thread-list adapter new/select/delete, screenshot/diagnostics consent, permission.response, selectConversation/newConversation/deleteConversation/requestConversations) through `manager.post`; `dispose()` in the effect cleanup (StrictMode-safe). PRESERVE the recently committed `action.result` branch (`Done — {actionName} replaced the selected text.`)
-- [ ] T007 [P] [US1] Implement `holdKeepAlive(token: object)` / `releaseKeepAlive(token: object)` in src/agent/keepalive.ts (depends on T005): Set-based holds; existing `startPersistentKeepAlive`/`touchKeepAlive`/grace semantics unchanged except grace expiry stops the interval only when no holds exist
+- [x] T007 [P] [US1] Implement `holdKeepAlive(token: object)` / `releaseKeepAlive(token: object)` in src/agent/keepalive.ts (depends on T005): Set-based holds; existing `startPersistentKeepAlive`/`touchKeepAlive`/grace semantics unchanged except grace expiry stops the interval only when no holds exist
 - [ ] T008 [US1] Wire holds in entrypoints/background.ts (depends on T007): in the `chrome.runtime.onConnect` handler call `holdKeepAlive(port)` for accepted UI ports and `releaseKeepAlive(port)` in that port's `onDisconnect` listener (contracts/ui-port-channel.md §2.3)
 
 **Checkpoint**: quickstart S1 + S5 pass — User Story 1 fully functional and independently testable (MVP)
