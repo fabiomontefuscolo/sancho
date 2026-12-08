@@ -4,10 +4,20 @@ import {
   makeEnvelope,
   type AnyEnvelope,
   type CopilotAuthStatePayload,
-  type CopilotModelsPayload,
 } from "../../bridge/messages";
 import { createUiPortManager, type UiPortManager, type UiPortPost } from "../../bridge/ui-port";
 import type { Action, ProviderConfig } from "../../types";
+
+export interface ModelsBridgeState {
+  models: string[];
+  fetchedAt: number | null;
+  error: string | null;
+  loading: boolean;
+}
+
+interface ModelsInternalState extends ModelsBridgeState {
+  key: string | null;
+}
 
 export interface OptionsState {
   actions: Action[];
@@ -15,7 +25,19 @@ export interface OptionsState {
   hasApiKey: boolean;
   error: string | null;
   copilotAuth: CopilotAuthStatePayload;
-  copilotModels: CopilotModelsPayload;
+  models: ModelsInternalState;
+}
+
+const EMPTY_MODELS: ModelsInternalState = {
+  models: [],
+  fetchedAt: null,
+  error: null,
+  loading: false,
+  key: null,
+};
+
+function connectionKey(config: ProviderConfig | null): string | null {
+  return config ? `${config.providerId}|${config.baseUrl}` : null;
 }
 
 export function useOptionsBridge() {
@@ -25,7 +47,7 @@ export function useOptionsBridge() {
     hasApiKey: false,
     error: null,
     copilotAuth: { status: "disconnected" },
-    copilotModels: { models: [] },
+    models: EMPTY_MODELS,
   });
   const managerRef = useRef<UiPortManager | null>(null);
   const actionListeners = useRef(new Set<(actions: Action[]) => void>());
@@ -51,8 +73,28 @@ export function useOptionsBridge() {
         setState((prev) => ({ ...prev, error: envelope.payload.message }));
       } else if (envelope.type === "copilot.auth.state") {
         setState((prev) => ({ ...prev, copilotAuth: envelope.payload }));
-      } else if (envelope.type === "copilot.models.state") {
-        setState((prev) => ({ ...prev, copilotModels: envelope.payload }));
+      } else if (envelope.type === "settings.models.state") {
+        setState((prev) => {
+          const held = prev.models;
+          const incoming = envelope.payload;
+          if (
+            incoming.fetchedAt !== null &&
+            held.fetchedAt !== null &&
+            incoming.fetchedAt < held.fetchedAt
+          ) {
+            return prev;
+          }
+          return {
+            ...prev,
+            models: {
+              models: incoming.models,
+              fetchedAt: incoming.fetchedAt,
+              error: incoming.error ?? null,
+              loading: false,
+              key: connectionKey(prev.config),
+            },
+          };
+        });
       }
     };
     const manager = createUiPortManager({
@@ -69,7 +111,7 @@ export function useOptionsBridge() {
     };
   }, []);
 
-  const postOrError = (envelope: AnyEnvelope, message?: string): void => {
+  const postOrError = (envelope: AnyEnvelope, message?: string): boolean => {
     const delivered = managerRef.current?.post(envelope) ?? false;
     if (!delivered) {
       setState((prev) => ({
@@ -77,6 +119,7 @@ export function useOptionsBridge() {
         error: message ?? "could not reach the background service — change not saved; please retry",
       }));
     }
+    return delivered;
   };
 
   return useMemo(
@@ -109,11 +152,25 @@ export function useOptionsBridge() {
           makeEnvelope("request", "copilot.auth.disconnect", {}),
           "could not reach the background service — please retry",
         ),
-      copilotModelsList: () =>
-        postOrError(
-          makeEnvelope("request", "copilot.models.list", {}),
+      modelsList: (refresh = false) => {
+        setState((prev) => {
+          const key = connectionKey(prev.config);
+          const reset = key !== null && prev.models.key !== null && key !== prev.models.key;
+          return {
+            ...prev,
+            models: reset
+              ? { models: [], fetchedAt: null, error: null, loading: true, key }
+              : { ...prev.models, loading: true },
+          };
+        });
+        const delivered = postOrError(
+          makeEnvelope("request", "settings.models.list", { refresh }),
           "could not reach the background service — please retry",
-        ),
+        );
+        if (!delivered) {
+          setState((prev) => ({ ...prev, models: { ...prev.models, loading: false } }));
+        }
+      },
       subscribeActions: (listener: (actions: Action[]) => void) => {
         actionListeners.current.add(listener);
         listener(state.actions);

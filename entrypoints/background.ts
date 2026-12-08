@@ -32,6 +32,7 @@ import {
   handleSettingsSet,
 } from "../src/agent/settings-handler";
 import { makeCopilotAuthHandlers } from "../src/agent/copilot-auth-handler";
+import { makeModelsHandlers } from "../src/agent/models-handler";
 import { logEvent } from "../src/agent/log";
 import {
   holdKeepAlive,
@@ -122,6 +123,7 @@ const SEQUENTIAL_OPS = new Set([
   "chat.regenerate",
   "screenshot.consent",
   "diagnostics.consent",
+  "settings.models.list",
 ]);
 
 export function handlePortConnection(port: chrome.runtime.Port): void {
@@ -209,7 +211,11 @@ export default defineBackground(() => {
   registerHandler("copilot.auth.disconnect", async (_envelope, port) =>
     copilotAuth.handleDisconnect(port),
   );
-  registerHandler("copilot.models.list", async (_envelope, port) => copilotAuth.handleModels(port));
+  const modelsHandlers = makeModelsHandlers();
+  registerHandler("settings.models.list", async (envelope, port) => {
+    if (envelope.type !== "settings.models.list") return;
+    await modelsHandlers.handleModelsList(envelope.payload, port);
+  });
   chrome.runtime.onConnect.addListener((port) => {
     if (port.name === UI_PORT_NAME) holdKeepAlive(port);
     handlePortConnection(port);

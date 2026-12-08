@@ -97,8 +97,12 @@ export type CopilotAuthStatePayload =
   | { status: "pending"; userCode: string; verificationUri: string }
   | { status: "connected" }
   | { status: "error"; message: string };
-export interface CopilotModelsPayload {
+export interface ModelsListPayload {
+  refresh?: boolean;
+}
+export interface ModelsStatePayload {
   models: string[];
+  fetchedAt: number | null;
   error?: string;
 }
 
@@ -124,7 +128,7 @@ export type UiToBackground =
   | Envelope<"copilot.auth.start", Record<string, never>>
   | Envelope<"copilot.auth.status", Record<string, never>>
   | Envelope<"copilot.auth.disconnect", Record<string, never>>
-  | Envelope<"copilot.models.list", Record<string, never>>;
+  | Envelope<"settings.models.list", ModelsListPayload>;
 
 export interface ChatStatePayload {
   conversationId: string;
@@ -144,7 +148,7 @@ export type BackgroundToUi =
   | Envelope<"actions.state", Action[]>
   | Envelope<"permission.request", PermissionRequestPayload>
   | Envelope<"copilot.auth.state", CopilotAuthStatePayload>
-  | Envelope<"copilot.models.state", CopilotModelsPayload>;
+  | Envelope<"settings.models.state", ModelsStatePayload>;
 
 export type AnyEnvelope = UiToBackground | BackgroundToUi;
 

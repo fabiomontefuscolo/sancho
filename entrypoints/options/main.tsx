@@ -31,11 +31,11 @@ export function OptionsPage() {
         bridge.saveSettings(config, apiKey),
       onSettings: (listener) => bridge.subscribeSettings(listener),
       copilotAuth: bridge.copilotAuth,
-      copilotModels: bridge.copilotModels,
+      models: bridge.models,
       copilotAuthStart: () => bridge.copilotAuthStart(),
       copilotAuthStatus: () => bridge.copilotAuthStatus(),
       copilotAuthDisconnect: () => bridge.copilotAuthDisconnect(),
-      copilotModelsList: () => bridge.copilotModelsList(),
+      modelsList: (refresh?: boolean) => bridge.modelsList(refresh),
     }),
     [bridge],
   );

@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { installMockChrome } from "./helpers/mock-chrome";
 import { makeCopilotAuthHandlers } from "../../src/agent/copilot-auth-handler";
 import { loadCopilotAuth, saveCopilotAuth, type DeviceFlowStart } from "../../src/auth/copilot";
-import type { CopilotAuthStatePayload, CopilotModelsPayload } from "../../src/bridge/messages";
+import type { CopilotAuthStatePayload } from "../../src/bridge/messages";
 
 const FLOW: DeviceFlowStart = {
   deviceCode: "dc",
@@ -30,12 +30,7 @@ function fakePort() {
       .map((call) => call[0] as { type: string; payload: unknown })
       .filter((msg) => msg.type === "copilot.auth.state")
       .map((msg) => msg.payload as CopilotAuthStatePayload);
-  const models = () =>
-    postMessage.mock.calls
-      .map((call) => call[0] as { type: string; payload: unknown })
-      .filter((msg) => msg.type === "copilot.models.state")
-      .map((msg) => msg.payload as CopilotModelsPayload);
-  return { port, postMessage, states, models, disconnect };
+  return { port, postMessage, states, disconnect };
 }
 
 describe("copilot auth handlers", () => {
@@ -111,20 +106,5 @@ describe("copilot auth handlers", () => {
     await handlers.handleDisconnect(port);
     expect(await loadCopilotAuth()).toBeNull();
     expect(states()).toEqual([{ status: "disconnected" }]);
-  });
-
-  it("models emits the list, or an error payload on failure", async () => {
-    const { port, models, postMessage } = fakePort();
-    const handlers = makeCopilotAuthHandlers({
-      listModels: vi.fn().mockResolvedValue(["gpt-4.1"]),
-    });
-    await handlers.handleModels(port);
-    expect(models()).toEqual([{ models: ["gpt-4.1"] }]);
-    postMessage.mockClear();
-    const failing = makeCopilotAuthHandlers({
-      listModels: vi.fn().mockRejectedValue(new Error("boom")),
-    });
-    await failing.handleModels(port);
-    expect(models()).toEqual([{ models: [], error: "boom" }]);
   });
 });

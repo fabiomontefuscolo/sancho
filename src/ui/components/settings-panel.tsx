@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { ConnectionMethod, ProviderConfig } from "../../types";
-import type { CopilotAuthStatePayload, CopilotModelsPayload } from "../../bridge/messages";
+import type { CopilotAuthStatePayload } from "../../bridge/messages";
+import type { ModelsBridgeState } from "../hooks/useOptionsBridge";
 import {
   COPILOT_BASE_URL,
   COPILOT_PROVIDER_ID,
   DEFAULT_BASE_URLS,
   DEFAULT_PROVIDER_IDS,
 } from "../../storage/settings";
+
+export type { ModelsBridgeState } from "../hooks/useOptionsBridge";
 
 export interface SettingsBridge {
   requestSettings(): void;
@@ -15,11 +18,11 @@ export interface SettingsBridge {
     listener: (state: { config: ProviderConfig | null; hasApiKey: boolean }) => void,
   ): () => void;
   copilotAuth: CopilotAuthStatePayload;
-  copilotModels: CopilotModelsPayload;
+  models: ModelsBridgeState;
   copilotAuthStart(): void;
   copilotAuthStatus(): void;
   copilotAuthDisconnect(): void;
-  copilotModelsList(): void;
+  modelsList(refresh?: boolean): void;
 }
 
 export function SettingsPanel({ bridge }: { bridge: SettingsBridge }) {
@@ -31,22 +34,31 @@ export function SettingsPanel({ bridge }: { bridge: SettingsBridge }) {
   const [hostName, setHostName] = useState("com.sancho.acp_host");
   const [token, setToken] = useState("");
   const [saved, setSaved] = useState(false);
+  const [savedConfig, setSavedConfig] = useState<ProviderConfig | null>(null);
+  const [savedHasApiKey, setSavedHasApiKey] = useState(false);
   const openedCodeRef = useRef<string | null>(null);
   const bridgeRef = useRef(bridge);
   bridgeRef.current = bridge;
 
   const copilotAuth = bridge.copilotAuth;
-  const copilotModels = bridge.copilotModels;
 
   useEffect(() => {
     if (method === "copilot") bridgeRef.current.copilotAuthStatus();
   }, [method]);
 
   useEffect(() => {
-    if (method === "copilot" && copilotAuth.status === "connected") {
-      bridgeRef.current.copilotModelsList();
+    if (savedConfig?.method === "copilot" && copilotAuth.status === "connected") {
+      bridgeRef.current.modelsList(false);
+      bridgeRef.current.modelsList(true);
     }
-  }, [method, copilotAuth.status]);
+  }, [savedConfig, copilotAuth.status]);
+
+  useEffect(() => {
+    if (savedConfig?.method === "api" && savedHasApiKey) {
+      bridgeRef.current.modelsList(false);
+      bridgeRef.current.modelsList(true);
+    }
+  }, [savedConfig, savedHasApiKey]);
 
   useEffect(() => {
     if (copilotAuth.status !== "pending" || openedCodeRef.current === copilotAuth.userCode) return;
@@ -56,7 +68,9 @@ export function SettingsPanel({ bridge }: { bridge: SettingsBridge }) {
 
   useEffect(() => {
     bridgeRef.current.requestSettings();
-    return bridgeRef.current.onSettings(({ config }) => {
+    return bridgeRef.current.onSettings(({ config, hasApiKey }) => {
+      setSavedConfig(config);
+      setSavedHasApiKey(hasApiKey);
       if (!config) return;
       setMethod(config.method);
       setProviderId(config.providerId);
@@ -72,6 +86,94 @@ export function SettingsPanel({ bridge }: { bridge: SettingsBridge }) {
   const selectProvider = (next: string) => {
     setProviderId(next);
     setBaseUrl(DEFAULT_BASE_URLS[next] ?? "");
+  };
+
+  const renderModelField = () => {
+    const list = bridge.models;
+    const hasList = list.models.length > 0;
+    const freeTextAlways = method === "api" && providerId === "custom";
+    const meta = (
+      <>
+        {list.error !== null && (
+          <p className="models-error" role="alert">
+            {list.error}
+          </p>
+        )}
+        {list.fetchedAt !== null && (
+          <p className="models-updated">Updated {new Date(list.fetchedAt).toLocaleString()}</p>
+        )}
+      </>
+    );
+    const refreshButton = (
+      <button
+        type="button"
+        className="models-refresh"
+        disabled={list.loading}
+        onClick={() => bridge.modelsList(true)}
+      >
+        Refresh
+      </button>
+    );
+
+    if (hasList && !freeTextAlways) {
+      return (
+        <>
+          <label>
+            Model
+            <select value={model} onChange={(event) => setModel(event.target.value)}>
+              {[...new Set([model, ...list.models])]
+                .filter((id) => id.length > 0)
+                .map((id) => (
+                  <option key={id} value={id}>
+                    {list.models.includes(id) ? id : `${id} (unavailable)`}
+                  </option>
+                ))}
+            </select>
+          </label>
+          {refreshButton}
+          {meta}
+        </>
+      );
+    }
+
+    if (hasList && freeTextAlways) {
+      return (
+        <>
+          <label>
+            Model
+            <input
+              list="sancho-model-suggestions"
+              value={model}
+              onChange={(event) => setModel(event.target.value)}
+            />
+          </label>
+          <datalist id="sancho-model-suggestions">
+            {list.models.map((id) => (
+              <option key={id} value={id} />
+            ))}
+          </datalist>
+          {refreshButton}
+          {meta}
+        </>
+      );
+    }
+
+    return (
+      <>
+        <label>
+          Model
+          <input
+            value={model}
+            placeholder={method === "copilot" ? "e.g. gpt-4.1" : undefined}
+            onChange={(event) => setModel(event.target.value)}
+          />
+        </label>
+        {method === "api" && !savedHasApiKey && (
+          <p className="models-hint">Save the API key to list models</p>
+        )}
+        {meta}
+      </>
+    );
   };
 
   const save = () => {
@@ -142,29 +244,7 @@ export function SettingsPanel({ bridge }: { bridge: SettingsBridge }) {
           {copilotAuth.status === "connected" ? (
             <>
               <p className="copilot-status">Connected to GitHub</p>
-              {copilotModels.models.length > 0 ? (
-                <label>
-                  Model
-                  <select value={model} onChange={(event) => setModel(event.target.value)}>
-                    {[...new Set([model, ...copilotModels.models])]
-                      .filter((id) => id.length > 0)
-                      .map((id) => (
-                        <option key={id} value={id}>
-                          {id}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-              ) : (
-                <label>
-                  Model
-                  <input
-                    value={model}
-                    placeholder="e.g. gpt-4.1"
-                    onChange={(event) => setModel(event.target.value)}
-                  />
-                </label>
-              )}
+              {renderModelField()}
               <button type="button" onClick={() => bridge.copilotAuthDisconnect()}>
                 Disconnect
               </button>
@@ -208,10 +288,7 @@ export function SettingsPanel({ bridge }: { bridge: SettingsBridge }) {
             Endpoint
             <input value={baseUrl} onChange={(event) => setBaseUrl(event.target.value)} />
           </label>
-          <label>
-            Model
-            <input value={model} onChange={(event) => setModel(event.target.value)} />
-          </label>
+          {renderModelField()}
           <label>
             API key
             <input

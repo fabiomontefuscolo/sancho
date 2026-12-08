@@ -1,6 +1,5 @@
 import {
   clearCopilotAuth,
-  listCopilotModels,
   loadCopilotAuth,
   pollForDeviceToken,
   saveCopilotAuth,
@@ -17,14 +16,12 @@ interface PendingSession {
 export interface CopilotAuthHandlerDeps {
   startFlow?: typeof startDeviceFlow;
   pollFlow?: typeof pollForDeviceToken;
-  listModels?: typeof listCopilotModels;
 }
 
 export interface CopilotAuthHandlers {
   handleStart(port: chrome.runtime.Port): Promise<void>;
   handleStatus(port: chrome.runtime.Port): Promise<void>;
   handleDisconnect(port: chrome.runtime.Port): Promise<void>;
-  handleModels(port: chrome.runtime.Port): Promise<void>;
 }
 
 function postAuthState(port: chrome.runtime.Port, payload: CopilotAuthStatePayload): void {
@@ -34,7 +31,6 @@ function postAuthState(port: chrome.runtime.Port, payload: CopilotAuthStatePaylo
 export function makeCopilotAuthHandlers(deps: CopilotAuthHandlerDeps = {}): CopilotAuthHandlers {
   const startFlow = deps.startFlow ?? startDeviceFlow;
   const pollFlow = deps.pollFlow ?? pollForDeviceToken;
-  const listModels = deps.listModels ?? listCopilotModels;
 
   let pending: PendingSession | null = null;
   let lastError: string | null = null;
@@ -99,21 +95,6 @@ export function makeCopilotAuthHandlers(deps: CopilotAuthHandlerDeps = {}): Copi
       lastError = null;
       await clearCopilotAuth();
       postAuthState(port, { status: "disconnected" });
-    },
-
-    async handleModels(port) {
-      try {
-        const models = await listModels();
-        postToPort(port, makeEnvelope("event", "copilot.models.state", { models }));
-      } catch (error) {
-        postToPort(
-          port,
-          makeEnvelope("event", "copilot.models.state", {
-            models: [],
-            error: error instanceof Error ? error.message : String(error),
-          }),
-        );
-      }
     },
   };
 }

@@ -287,3 +287,10 @@ button:disabled {
 .settings-grid > button {
   justify-self: start;
 }
+
+.models-refresh {
+  align-self: end;
+  font-size: 14px;
+  padding: 8px 10px;
+  border: 1px solid var(--border-strong);
+}

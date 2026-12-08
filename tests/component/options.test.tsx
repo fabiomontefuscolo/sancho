@@ -1,8 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { SettingsPanel, type SettingsBridge } from "../../src/ui/components/settings-panel";
-import type { CopilotAuthStatePayload, CopilotModelsPayload } from "../../src/bridge/messages";
+import {
+  SettingsPanel,
+  type ModelsBridgeState,
+  type SettingsBridge,
+} from "../../src/ui/components/settings-panel";
+import type { CopilotAuthStatePayload } from "../../src/bridge/messages";
 import type { ProviderConfig } from "../../src/types";
 
 const savedConfig: ProviderConfig = {
@@ -13,15 +17,32 @@ const savedConfig: ProviderConfig = {
   apiKeyRef: "kimi",
 };
 
+const copilotConfig: ProviderConfig = {
+  method: "copilot",
+  providerId: "copilot",
+  baseUrl: "https://api.githubcopilot.com",
+  model: "gpt-4.1",
+  apiKeyRef: "copilot",
+};
+
+const emptyModels: ModelsBridgeState = {
+  models: [],
+  fetchedAt: null,
+  error: null,
+  loading: false,
+};
+
 function makeBridge(
   config: ProviderConfig | null = null,
   hasApiKey = false,
   copilotAuth: CopilotAuthStatePayload = { status: "disconnected" },
-  copilotModels: CopilotModelsPayload = { models: [] },
+  models: ModelsBridgeState = emptyModels,
 ) {
   const listeners: Array<(state: { config: ProviderConfig | null; hasApiKey: boolean }) => void> =
     [];
-  const bridge: SettingsBridge = {
+  const bridge: SettingsBridge & {
+    emitSettings: (config: ProviderConfig | null, hasApiKey: boolean) => void;
+  } = {
     requestSettings: vi.fn(),
     saveSettings: vi.fn(),
     onSettings: (listener) => {
@@ -29,12 +50,15 @@ function makeBridge(
       listener({ config, hasApiKey });
       return () => {};
     },
+    emitSettings: (nextConfig, nextHasApiKey) => {
+      listeners.forEach((listener) => listener({ config: nextConfig, hasApiKey: nextHasApiKey }));
+    },
     copilotAuth,
-    copilotModels,
+    models,
     copilotAuthStart: vi.fn(),
     copilotAuthStatus: vi.fn(),
     copilotAuthDisconnect: vi.fn(),
-    copilotModelsList: vi.fn(),
+    modelsList: vi.fn(),
   };
   return bridge;
 }
@@ -131,7 +155,7 @@ describe("SettingsPanel", () => {
           null,
           false,
           { status: "connected" },
-          { models: ["gpt-4.1", "claude-sonnet-4"] },
+          { ...emptyModels, models: ["gpt-4.1", "claude-sonnet-4"] },
         )}
       />,
     );
@@ -146,7 +170,7 @@ describe("SettingsPanel", () => {
   it("falls back to a free-text model input when the model list is unavailable", async () => {
     render(
       <SettingsPanel
-        bridge={makeBridge(null, false, { status: "connected" }, { models: [], error: "boom" })}
+        bridge={makeBridge(null, false, { status: "connected" }, { ...emptyModels, error: "boom" })}
       />,
     );
     await userEvent.click(screen.getByRole("radio", { name: /github copilot/i }));
@@ -157,18 +181,11 @@ describe("SettingsPanel", () => {
   });
 
   it("preselects the saved copilot model and saves the copilot config", async () => {
-    const copilotConfig: ProviderConfig = {
-      method: "copilot",
-      providerId: "copilot",
-      baseUrl: "https://api.githubcopilot.com",
-      model: "claude-sonnet-4",
-      apiKeyRef: "copilot",
-    };
     const bridge = makeBridge(
-      copilotConfig,
+      { ...copilotConfig, model: "claude-sonnet-4" },
       false,
       { status: "connected" },
-      { models: ["gpt-4.1", "claude-sonnet-4"] },
+      { ...emptyModels, models: ["gpt-4.1", "claude-sonnet-4"] },
     );
     render(<SettingsPanel bridge={bridge} />);
     expect(screen.getByLabelText(/model/i)).toHaveValue("claude-sonnet-4");
@@ -187,11 +204,264 @@ describe("SettingsPanel", () => {
   });
 
   it("disconnects via the bridge", async () => {
-    const bridge = makeBridge(null, false, { status: "connected" }, { models: ["gpt-4.1"] });
+    const bridge = makeBridge(
+      null,
+      false,
+      { status: "connected" },
+      { ...emptyModels, models: ["gpt-4.1"] },
+    );
     render(<SettingsPanel bridge={bridge} />);
     await userEvent.click(screen.getByRole("radio", { name: /github copilot/i }));
     await userEvent.click(screen.getByRole("button", { name: /disconnect/i }));
     expect(bridge.copilotAuthDisconnect).toHaveBeenCalled();
+  });
+});
+
+describe("SettingsPanel model list UX (copilot)", () => {
+  it("renders the cached list immediately with an updated-at line", () => {
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          copilotConfig,
+          false,
+          { status: "connected" },
+          {
+            models: ["gpt-4.1", "gpt-4o"],
+            fetchedAt: 1733683200000,
+            error: null,
+            loading: false,
+          },
+        )}
+      />,
+    );
+    expect(screen.getByLabelText(/model/i)).toHaveValue("gpt-4.1");
+    expect(screen.getByText(/updated/i)).toBeInTheDocument();
+  });
+
+  it("requests the cached list and then a live refresh on mount", () => {
+    const bridge = makeBridge(
+      copilotConfig,
+      false,
+      { status: "connected" },
+      {
+        ...emptyModels,
+        models: ["gpt-4.1"],
+        fetchedAt: 1,
+      },
+    );
+    render(<SettingsPanel bridge={bridge} />);
+    expect(bridge.modelsList).toHaveBeenCalledWith(false);
+    expect(bridge.modelsList).toHaveBeenCalledWith(true);
+  });
+
+  it("issues a forced refresh from the Refresh button", async () => {
+    const bridge = makeBridge(
+      copilotConfig,
+      false,
+      { status: "connected" },
+      {
+        ...emptyModels,
+        models: ["gpt-4.1"],
+        fetchedAt: 1,
+      },
+    );
+    render(<SettingsPanel bridge={bridge} />);
+    vi.mocked(bridge.modelsList).mockClear();
+    await userEvent.click(screen.getByRole("button", { name: /refresh/i }));
+    expect(bridge.modelsList).toHaveBeenCalledTimes(1);
+    expect(bridge.modelsList).toHaveBeenCalledWith(true);
+  });
+
+  it("disables the Refresh button while a fetch is in flight", () => {
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          copilotConfig,
+          false,
+          { status: "connected" },
+          {
+            ...emptyModels,
+            models: ["gpt-4.1"],
+            fetchedAt: 1,
+            loading: true,
+          },
+        )}
+      />,
+    );
+    expect(screen.getByRole("button", { name: /refresh/i })).toBeDisabled();
+  });
+
+  it("shows the error line while keeping the last-known list", () => {
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          copilotConfig,
+          false,
+          { status: "connected" },
+          {
+            models: ["gpt-4.1"],
+            fetchedAt: 1,
+            error: "boom",
+            loading: false,
+          },
+        )}
+      />,
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("boom");
+    expect(screen.getByLabelText(/model/i)).toHaveValue("gpt-4.1");
+  });
+
+  it("keeps a saved selection that is missing from the list, marked unavailable", () => {
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          { ...copilotConfig, model: "old-model" },
+          false,
+          { status: "connected" },
+          {
+            ...emptyModels,
+            models: ["gpt-4.1"],
+            fetchedAt: 1,
+          },
+        )}
+      />,
+    );
+    const select = screen.getByLabelText(/model/i);
+    expect(select).toHaveValue("old-model");
+    expect(screen.getByRole("option", { name: "old-model (unavailable)" })).toBeInTheDocument();
+  });
+});
+
+describe("SettingsPanel model list UX (api)", () => {
+  const openaiConfig: ProviderConfig = {
+    method: "api",
+    providerId: "openai",
+    baseUrl: "https://api.openai.com/v1",
+    model: "gpt-4o-mini",
+    apiKeyRef: "openai",
+  };
+
+  it("renders the picker with refresh and updated-at when a list is available", () => {
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          openaiConfig,
+          true,
+          { status: "disconnected" },
+          {
+            models: ["gpt-4o-mini", "gpt-4.1"],
+            fetchedAt: 1733683200000,
+            error: null,
+            loading: false,
+          },
+        )}
+      />,
+    );
+    const select = screen.getByLabelText(/model/i);
+    expect(select.tagName).toBe("SELECT");
+    expect(select).toHaveValue("gpt-4o-mini");
+    expect(screen.getByRole("button", { name: /refresh/i })).toBeInTheDocument();
+    expect(screen.getByText(/updated/i)).toBeInTheDocument();
+  });
+
+  it("marks a saved selection missing from the api list as unavailable", () => {
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          { ...openaiConfig, model: "retired-model" },
+          true,
+          { status: "disconnected" },
+          {
+            ...emptyModels,
+            models: ["gpt-4o-mini"],
+            fetchedAt: 1,
+          },
+        )}
+      />,
+    );
+    const select = screen.getByLabelText(/model/i);
+    expect(select).toHaveValue("retired-model");
+    expect(screen.getByRole("option", { name: "retired-model (unavailable)" })).toBeInTheDocument();
+  });
+
+  it("keeps manual entry for custom endpoints even when a list loads", () => {
+    const customConfig: ProviderConfig = {
+      method: "api",
+      providerId: "custom",
+      baseUrl: "http://127.0.0.1:9/v1",
+      model: "my-model",
+      apiKeyRef: "custom",
+    };
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          customConfig,
+          true,
+          { status: "disconnected" },
+          {
+            ...emptyModels,
+            models: ["a", "b"],
+            fetchedAt: 1,
+          },
+        )}
+      />,
+    );
+    const input = screen.getByLabelText(/model/i);
+    expect(input.tagName).toBe("INPUT");
+    expect(input).toHaveValue("my-model");
+    expect(document.querySelectorAll("#sancho-model-suggestions option")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /refresh/i })).toBeInTheDocument();
+  });
+
+  it("shows a free-text input with a save-key hint and issues no list request without a key", () => {
+    const bridge = makeBridge(openaiConfig, false);
+    render(<SettingsPanel bridge={bridge} />);
+    expect(screen.getByLabelText(/model/i).tagName).toBe("INPUT");
+    expect(screen.getByText(/save the API key to list models/i)).toBeInTheDocument();
+    expect(bridge.modelsList).not.toHaveBeenCalled();
+  });
+
+  it("keeps the text input and shows the error line when listing fails", () => {
+    render(
+      <SettingsPanel
+        bridge={makeBridge(
+          openaiConfig,
+          true,
+          { status: "disconnected" },
+          {
+            models: [],
+            fetchedAt: null,
+            error: "model list request failed (404)",
+            loading: false,
+          },
+        )}
+      />,
+    );
+    expect(screen.getByLabelText(/model/i).tagName).toBe("INPUT");
+    expect(screen.getByRole("alert")).toHaveTextContent("model list request failed (404)");
+  });
+
+  it("re-requests the list when the saved connection changes", () => {
+    const bridge = makeBridge(openaiConfig, true);
+    render(<SettingsPanel bridge={bridge} />);
+    expect(bridge.modelsList).toHaveBeenCalledWith(false);
+    expect(bridge.modelsList).toHaveBeenCalledWith(true);
+    vi.mocked(bridge.modelsList).mockClear();
+
+    act(() =>
+      bridge.emitSettings(
+        {
+          method: "api",
+          providerId: "deepseek",
+          baseUrl: "https://api.deepseek.com/v1",
+          model: "deepseek-chat",
+          apiKeyRef: "deepseek",
+        },
+        true,
+      ),
+    );
+    expect(bridge.modelsList).toHaveBeenCalledWith(false);
+    expect(bridge.modelsList).toHaveBeenCalledWith(true);
   });
 });
 
@@ -210,7 +480,7 @@ vi.mock("../../src/ui/hooks/useOptionsBridge", () => ({
     hasApiKey: false,
     error: null,
     copilotAuth: { status: "disconnected" },
-    copilotModels: { models: [] },
+    models: { models: [], fetchedAt: null, error: null, loading: false },
     upsertAction: vi.fn(),
     deleteAction: vi.fn(),
     saveSettings: vi.fn(),
@@ -218,7 +488,7 @@ vi.mock("../../src/ui/hooks/useOptionsBridge", () => ({
     copilotAuthStart: vi.fn(),
     copilotAuthStatus: vi.fn(),
     copilotAuthDisconnect: vi.fn(),
-    copilotModelsList: vi.fn(),
+    modelsList: vi.fn(),
     subscribeActions: (listener: (actions: never[]) => void) => {
       listener([]);
       return () => {};

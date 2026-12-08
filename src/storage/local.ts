@@ -39,3 +39,30 @@ export function newAgentSession(conversationId: string): AgentSession {
 export async function clearAgentSession(): Promise<void> {
   await chrome.storage.local.remove(SESSION_KEY);
 }
+
+const MODELS_CACHE_KEY = "modelsCache";
+
+export interface ModelsCacheEntry {
+  models: string[];
+  fetchedAt: number;
+}
+
+export async function getModelsCache(): Promise<Record<string, ModelsCacheEntry>> {
+  const result = await chrome.storage.local.get(MODELS_CACHE_KEY);
+  return (result[MODELS_CACHE_KEY] as Record<string, ModelsCacheEntry> | undefined) ?? {};
+}
+
+export async function getModelsCacheEntry(key: string): Promise<ModelsCacheEntry | null> {
+  const cache = await getModelsCache();
+  return cache[key] ?? null;
+}
+
+export async function saveModelsCacheEntry(
+  key: string,
+  models: string[],
+): Promise<ModelsCacheEntry> {
+  const cache = await getModelsCache();
+  const entry: ModelsCacheEntry = { models, fetchedAt: Date.now() };
+  await chrome.storage.local.set({ [MODELS_CACHE_KEY]: { ...cache, [key]: entry } });
+  return entry;
+}
