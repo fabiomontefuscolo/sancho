@@ -171,6 +171,10 @@ describe("ChatPanel", () => {
       id: "e5",
       payload: { toolCallId: "tc-e5", toolName: "readPage", argsText: "{}", status: "started" },
     });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /thought process/i })).toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /thought process/i }));
     await waitFor(() => expect(screen.getByText(/readPage/)).toBeInTheDocument());
   });
 
@@ -190,6 +194,9 @@ describe("ChatPanel", () => {
     });
     await waitFor(() => expect(screen.getByText("The answer.")).toBeInTheDocument());
     expect(screen.getByText(/thought process/i)).toBeInTheDocument();
+    // collapsed by default
+    expect(screen.queryByText("Let me think…")).not.toBeInTheDocument();
+    await userEvent.click(screen.getByRole("button", { name: /thought process/i }));
     expect(screen.getByText("Let me think…")).toBeInTheDocument();
   });
 
@@ -208,6 +215,10 @@ describe("ChatPanel", () => {
         status: "started",
       },
     });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /thought process/i })).toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /thought process/i }));
     await waitFor(() => expect(screen.getByText(/readPage/)).toBeInTheDocument());
     expect(screen.getByText(/running/i)).toBeInTheDocument();
     port.emit({
@@ -240,6 +251,10 @@ describe("ChatPanel", () => {
         status: "started",
       },
     });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /thought process/i })).toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /thought process/i }));
     await waitFor(() => expect(screen.getByText(/readPage/)).toBeInTheDocument());
     expect(screen.queryByText(/thought process/i)).toBeInTheDocument();
     expect(document.querySelector(".sancho-reasoning")).toBeNull();
@@ -260,6 +275,10 @@ describe("ChatPanel", () => {
         status: "started",
       },
     });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /thought process/i })).toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /thought process/i }));
     await waitFor(() => expect(screen.getByText(/running/i)).toBeInTheDocument());
     port.emit({
       kind: "event",
@@ -284,6 +303,10 @@ describe("ChatPanel", () => {
         status: "started",
       },
     });
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: /thought process/i })).toBeInTheDocument(),
+    );
+    await userEvent.click(screen.getByRole("button", { name: /thought process/i }));
     await waitFor(() => expect(screen.getByText(/readPage/)).toBeInTheDocument());
     port.emit({
       kind: "event",

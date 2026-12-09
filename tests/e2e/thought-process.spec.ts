@@ -147,6 +147,9 @@ test("thought process group shows tool calls inside the assistant message", asyn
     const thought = panel.locator(".sancho-thought");
     await expect(thought).toBeVisible();
     await expect(thought.getByText("Thought process")).toBeVisible();
+    // collapsed by default — expand to reveal the tool-call entries
+    await expect(thought.locator(".sancho-tool-name")).toHaveCount(0);
+    await thought.locator(".sancho-thought-toggle").click();
     await expect(thought.locator(".sancho-tool-name")).toHaveText("readPage");
     await expect(thought.locator(".sancho-tool-status")).toHaveText("done");
 
@@ -169,6 +172,8 @@ test("reasoning streams into the thought process group", async ({ context, exten
 
     await sendChat(panel, "think about it");
     await expect(panel.getByText("final answer")).toBeVisible();
+    await expect(panel.locator(".sancho-reasoning")).toHaveCount(0);
+    await panel.locator(".sancho-thought-toggle").click();
     await expect(panel.locator(".sancho-reasoning")).toHaveText("pondering deeply");
   } finally {
     server.close();

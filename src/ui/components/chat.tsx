@@ -57,7 +57,7 @@ const groupByThought = groupPartByType({
 });
 
 function ThoughtProcessGroup({ running, children }: { running: boolean; children: ReactNode }) {
-  const [open, setOpen] = useState(true);
+  const [open, setOpen] = useState(false);
   return (
     <div className="sancho-thought">
       <button

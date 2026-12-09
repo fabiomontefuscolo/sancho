@@ -26,7 +26,7 @@ describe("reasoning via composer flow", () => {
       payload: { messageId: "m-r", text: "final answer" },
     });
     await waitFor(() => expect(screen.getByText("final answer")).toBeInTheDocument());
-    console.log(document.querySelector(".sancho-message-assistant")?.innerHTML);
+    await userEvent.click(screen.getByRole("button", { name: /thought process/i }));
     expect(screen.getByText("pondering deeply")).toBeInTheDocument();
   });
 });
